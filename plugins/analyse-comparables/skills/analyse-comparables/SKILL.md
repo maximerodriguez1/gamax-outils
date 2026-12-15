@@ -153,6 +153,7 @@ Le détail sur les données et la méthode est dans `references/dvf.md` : lis-le
 - **Le décalage des données.** Les ventes publiées s'arrêtent à la date indiquée dans « À savoir ». Dis-le une fois. Les annonces, elles, sont d'aujourd'hui : c'est pour ça qu'elles complètent bien les ventes.
 - **Les ventes marquées dans la colonne « Remarque »**, et celles nettement plus basses ou plus hautes que toutes les autres, sont atypiques : ne les montre pas au vendeur sans explication. **Une vente qui ressemble trait pour trait au bien** (même rue, même surface, mêmes pièces) peut être une vente précédente du bien lui-même : signale-le.
 - **La fiabilité.** Si elle est « faible », présente le résultat comme un ordre de grandeur.
+- **Le DPE du bien.** S'il est chauffé à l'électricité et que son DPE date d'avant 2026, dis à l'agent en une phrase que le calcul a changé au 1er janvier 2026 en faveur de l'électricité : le vendeur peut télécharger une attestation à jour sur l'Observatoire DPE de l'ADEME, et le bien gagne souvent une classe. Ne promets jamais de classe précise.
 
 ## Étape 5 : ce que tu rends à l'agent
 
@@ -181,11 +182,12 @@ Ce que tu proposes reste une proposition : l'agent valide ou change.
 
 ## Étape 6 : l'avis de valeur à remettre au vendeur
 
-Le programme met en page tout seul un **avis de valeur** de 9 à 12 pages A4, au nom et aux couleurs de l'agent :
+Le programme met en page tout seul un **avis de valeur** de 10 à 13 pages A4, au nom et aux couleurs de l'agent :
 1. **la couverture** : la date et le nom du vendeur, « Avis de valeur », la carte de l'agent (photo, nom, téléphone, e-mail), le plan du quartier avec le bien et ses informations clés ;
 2. **votre bien** : l'adresse, le plan rapproché, les points forts et ce que regardent les acheteurs ;
 3. **autour de votre bien** : gares, commerces et écoles les plus proches, sur le plan et avec les distances (OpenStreetMap) ;
 4. **le logement dans la ville** et 5. **qui vit dans ces logements** : habitants, logements, pièces, surfaces, époques, âges, ménages, revenus (INSEE, recensement 2023 et Filosofi) ;
+5 bis. **le DPE dans la ville** : la part des logements du même type par étiquette, de A à G, face à la France, l'étiquette du bien si l'agent l'a donnée, et le calendrier des interdictions de louer (ADEME) ;
 6. **le marché du quartier**, année par année, et toutes ses ventes en un nuage de points ;
 7. **les ventes signées** : le prix du milieu au m², le plan numéroté et le tableau des 10 ventes les plus proches ;
 8. **la concurrence**, si tu as lu les annonces ;

@@ -310,3 +310,52 @@ def insee(code_commune, type_bien="appartement"):
     res["revenu_median_france"] = mesure_filo(fr, "MED_SL")
     res["annee_revenus"] = next((o["dimensions"].get("TIME_PERIOD") for o in fil), None)
     return res
+
+
+# --------------------------------------------------------------------------- DPE (ADEME, sans clé)
+
+ADEME = "https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/values_agg?"
+SOURCE_DPE = "ADEME, DPE des logements existants (depuis juillet 2021)"
+CLASSES = "ABCDEFG"
+
+
+def _agregat_dpe(requete):
+    params = {"field": "etiquette_dpe", "size": 0, "agg_size": 10}
+    if requete:
+        params["qs"] = requete
+    url = ADEME + urllib.parse.urlencode(params)
+    chemin = _cache("dpe-" + hashlib.sha1(url.encode()).hexdigest()[:16] + ".json")
+    if os.path.exists(chemin):
+        with open(chemin, encoding="utf-8") as fh:
+            return json.load(fh)
+    try:
+        code, corps = c.telecharger(url, timeout=60)
+    except c.ReseauIndisponible:
+        return None
+    if code != 200:
+        return None
+    try:
+        aggs = {a["value"]: a["total"] for a in json.loads(corps.decode("utf-8")).get("aggs", [])}
+    except (ValueError, KeyError, TypeError):
+        return None
+    with open(chemin, "w", encoding="utf-8") as fh:
+        json.dump(aggs, fh)
+    return aggs
+
+
+def dpe(code_commune, type_bien="appartement"):
+    """Étiquettes DPE des logements du même type dans la commune (et en France) : parts de A à G, ou None."""
+    genre = "appartement" if type_bien == "appartement" else "maison"
+    ici = _agregat_dpe(f"code_insee_ban:{code_commune} AND type_batiment:{genre}")
+    if not ici or sum(ici.get(k, 0) for k in CLASSES) < 30:
+        return None
+    france = _agregat_dpe(f"type_batiment:{genre}")
+
+    def parts(aggs):
+        total = sum(aggs.get(k, 0) for k in CLASSES)
+        return [(k, round(100 * aggs.get(k, 0) / total), aggs.get(k, 0)) for k in CLASSES] if total else []
+    total = sum(ici.get(k, 0) for k in CLASSES)
+    return {"type": genre, "total": total, "classes": parts(ici), "france": parts(france) if france else [],
+            "part_f_g": round(100 * (ici.get("F", 0) + ici.get("G", 0)) / total),
+            "part_f_g_france": (round(100 * (france.get("F", 0) + france.get("G", 0))
+                                      / sum(france.get(k, 0) for k in CLASSES)) if france else None)}

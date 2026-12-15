@@ -1087,6 +1087,75 @@ def page_logement(page, analyse, marque, numero, ctx):
            7, "texte", GRIS)
 
 
+COULEURS_DPE = {"A": (0.0, 0.61, 0.43), "B": (0.32, 0.69, 0.33), "C": (0.47, 0.74, 0.46), "D": (0.96, 0.91, 0.06),
+                "E": (0.94, 0.71, 0.06), "F": (0.92, 0.51, 0.21), "G": (0.84, 0.13, 0.12)}
+CALENDRIER_DPE = [("G", "Interdit à la location depuis le 1er janvier 2025"),
+                  ("F", "Interdit à la location à partir du 1er janvier 2028"),
+                  ("E", "Interdit à la location à partir du 1er janvier 2034")]
+
+
+def page_dpe(page, analyse, infos, jour, marque, numero, ctx):
+    dp, ville = ctx["dpe"], commune(analyse) or "la commune"
+    bien_a, bien_i = analyse.get("bien") or {}, infos.get("bien") or {}
+    classe_bien = str(bien_i.get("dpe") or "").strip().upper()[:1]
+    classe_bien = classe_bien if classe_bien in COULEURS_DPE else None
+    type_pl = "appartements" if dp["type"] == "appartement" else "maisons"
+    y = entete(page, marque, numero, "Énergie", f"Le DPE à {ville}")
+    y = paragraphe(page, M, y, f"Étiquettes des {nombre(dp['total'])} diagnostics de performance énergétique "
+                   f"d'{type_pl} réalisés à {ville} depuis juillet 2021.", L, 10.5, "texte", GRIS, 1.55) + 10
+    complement = f"France : {dp['part_f_g_france']}{NBSP}%" if dp.get("part_f_g_france") is not None else None
+    y = chiffre_cle(page, y, marque, f"{dp['part_f_g']}{NBSP}%", f"des {type_pl} diagnostiqués sont classés F ou G",
+                    complement) + 26
+    fr = {k: p_ for k, p_, _ in dp.get("france") or []}
+    pmax = max([p_ for _, p_, _ in dp["classes"]] + list(fr.values()) + [1])
+    lmax, h = L - 150, 26
+    for k, part, _n in dp["classes"]:
+        couleur = COULEURS_DPE[k]
+        page.rect(M, y, 26, h - 4, remplissage=couleur)
+        centre(page, M + 13, y + (h - 4) / 2 + 4.5, k, 12.5, "fort", (1, 1, 1) if k in "ABFG" else TEXTE)
+        lb = max(2, lmax * part / pmax)
+        page.rect(M + 34, y + 3, lb, h - 10, remplissage=teinte(couleur, 0.55) if classe_bien and k != classe_bien else couleur)
+        fin_barre = M + 34 + lb
+        if k in fr:
+            xf = M + 34 + lmax * fr[k] / pmax
+            page.ligne(xf, y + 1, xf, y + h - 5, TEXTE, 1.1)
+            if xf > fin_barre - 2:
+                fin_barre = xf  # le chiffre après le trait de la France, pour ne pas le chevaucher
+        ecrire(page, fin_barre + 6, y + (h - 4) / 2 + 3.5, f"{part}{NBSP}%", 9.5, "fort" if k == classe_bien else "texte")
+        if k == classe_bien:
+            lib = "Votre bien"
+            lw = mesure(lib, 8.5, "fort") + 14
+            page.rect(D - lw, y + 2, lw, h - 8, remplissage=TEXTE)
+            ecrire(page, D - lw + 7, y + (h - 4) / 2 + 3.2, lib, 8.5, "fort", (1, 1, 1))
+        y += h
+    if fr:
+        page.ligne(M + 34, y + 9, M + 46, y + 9, TEXTE, 1.1)
+        ecrire(page, M + 52, y + 12, "moyenne de la France", 8, "texte", GRIS)
+        y += 20
+    y += 22
+    code = bien_a.get("code_commune") or ""
+    if not code.startswith("97"):
+        page.ligne(M, y, D, y, FILET, 0.8)
+        etiquette(page, M, y + 24, "Le calendrier pour les logements mis en location", marque.couleur)
+        y += 40
+        col = (L - 24) / 3
+        for i, (k, texte) in enumerate(CALENDRIER_DPE):
+            x = M + i * (col + 12)
+            page.rect(x, y, col, 70, remplissage=teinte(COULEURS_DPE[k], 0.12))
+            page.rect(x, y, 26, 26, remplissage=COULEURS_DPE[k])
+            centre(page, x + 13, y + 17.5, k, 12.5, "fort", (1, 1, 1))
+            paragraphe(page, x + 34, y + 16, texte, col - 42, 9, "moyen", TEXTE, 1.4)
+        y += 86
+        y = paragraphe(page, M, y, "En métropole, calendrier de la loi Climat et résilience en vigueur au "
+                       f"{date_longue(jour)}. Un acheteur qui veut louer en tient compte.", L, 8.5, "texte", GRIS, 1.5) + 4
+    y = paragraphe(page, M, y, "Depuis le 1er janvier 2026, le calcul du DPE est plus favorable au chauffage électrique : "
+                   "un logement chauffé à l'électricité peut gagner une classe par rapport à un diagnostic plus ancien.",
+                   L, 8.5, "texte", GRIS, 1.5)
+    ecrire(page, M, 786, "Source : ADEME, DPE des logements existants (diagnostics réalisés depuis juillet 2021).",
+           7, "texte", GRIS)
+
+
+
 def page_acquereurs(page, analyse, marque, numero, ctx):
     ins, ville = ctx["insee"], commune(analyse) or "la commune"
     type_pl = "appartements" if ins["type"] == "appartement" else "maisons"
@@ -1206,6 +1275,10 @@ def charger_contexte(analyse, infos):
             ctx["insee"] = ctxm.insee(bien["code_commune"], bien.get("type") or "appartement")
         except Exception:  # une réponse inattendue de l'INSEE ne doit jamais bloquer le dossier
             ctx["insee"] = None
+        try:
+            ctx["dpe"] = ctxm.dpe(bien["code_commune"], bien.get("type") or "appartement")
+        except Exception:
+            ctx["dpe"] = None
     return ctx
 
 
@@ -1237,6 +1310,9 @@ def composer(analyse, infos, ctx=None):
     ins = ctx.get("insee")
     if ins and ins.get("pieces"):
         page_logement(pdf.nouvelle_page(), analyse, marque, suivant(), ctx)
+    if ctx.get("dpe"):
+        page_dpe(pdf.nouvelle_page(), analyse, infos, jour, marque, suivant(), ctx)
+    if ins and ins.get("pieces"):
         page_acquereurs(pdf.nouvelle_page(), analyse, marque, suivant(), ctx)
     page_marche(pdf.nouvelle_page(), analyse, infos, marque, suivant(), ctx)
     page_ventes(pdf.nouvelle_page(), analyse, infos, lignes, marque, suivant(), ctx)
@@ -1283,7 +1359,8 @@ def main(argv=None):
         return 2
     ctx = {} if args.sans_internet else charger_contexte(analyse, infos)
     pdf, avertissements = composer(analyse, infos, ctx)
-    for cle, quoi in (("plan_bien", "les plans"), ("poi", "les points d'intérêt"), ("insee", "les chiffres de l'INSEE")):
+    for cle, quoi in (("plan_bien", "les plans"), ("poi", "les points d'intérêt"), ("insee", "les chiffres de l'INSEE"),
+                      ("dpe", "les DPE de l'ADEME")):
         if not args.sans_internet and (analyse.get("bien") or {}).get("lat") is not None and not ctx.get(cle):
             avertissements.append(f"Pas de réponse pour {quoi} : pages correspondantes laissées de côté.")
     pdf.enregistrer(args.sortie)
