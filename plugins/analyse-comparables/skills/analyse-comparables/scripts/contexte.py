@@ -73,9 +73,12 @@ CATEGORIES = {
     "Transports": [("railway", "station"), ("railway", "halt"), ("station", "subway"), ("railway", "tram_stop"),
                    ("amenity", "bus_station")],
     "Commerces": [("shop", "supermarket"), ("shop", "convenience"), ("shop", "bakery"), ("shop", "butcher"),
-                  ("shop", "greengrocer"), ("amenity", "marketplace"), ("amenity", "pharmacy")],
+                  ("shop", "greengrocer"), ("amenity", "marketplace")],
     "Écoles": [("amenity", "kindergarten"), ("amenity", "school"), ("amenity", "college"),
                ("amenity", "university")],
+    "Santé et loisirs": [("amenity", "pharmacy"), ("amenity", "doctors"), ("amenity", "clinic"),
+                         ("leisure", "park"), ("leisure", "sports_centre"), ("amenity", "library"),
+                         ("amenity", "cinema")],
 }
 ARRETS_DE_BUS = ("highway", "bus_stop")  # seulement s'il manque des transports
 

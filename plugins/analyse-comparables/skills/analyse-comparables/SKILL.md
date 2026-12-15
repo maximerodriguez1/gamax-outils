@@ -5,7 +5,7 @@ description: "À utiliser dès qu'un agent immobilier parle d'estimation, de ren
 
 # Analyse des comparables
 
-*Gamax Academy, version 6.3. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre lui-même la recherche Leboncoin dans le navigateur ; si Leboncoin bloque, l'agent copie-colle la page.*
+*Gamax Academy, version 6.4. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre lui-même la recherche Leboncoin dans le navigateur ; si Leboncoin bloque, l'agent copie-colle la page.*
 
 Ce skill prépare le **rendez-vous d'estimation** d'un agent immobilier. L'agent arrive chez le vendeur avec les ventes vraiment signées autour de chez lui et la concurrence que verront ses acheteurs, et il pose sur la table un **avis de valeur imprimé** à son nom : le bien, le quartier, la ville, les ventes signées, la concurrence. Le prix, c'est lui qui l'annonce, de vive voix, au bon moment, sauf s'il veut la fourchette imprimée. Le skill sert aussi à vérifier un prix avant de signer un mandat.
 
@@ -195,14 +195,14 @@ Ce que tu proposes reste une proposition : l'agent valide ou change.
 Le programme met en page tout seul un **avis de valeur** de 10 à 13 pages A4, au nom et aux couleurs de l'agent :
 1. **la couverture** : la date et le nom du vendeur, « Avis de valeur », la carte de l'agent (photo, nom, téléphone, e-mail), le plan du quartier avec le bien et ses informations clés ;
 2. **votre bien** : l'adresse, le plan rapproché, les points forts et ce que regardent les acheteurs ;
-3. **autour de votre bien** : gares, commerces et écoles les plus proches, sur le plan et avec les distances (OpenStreetMap) ;
+3. **autour de votre bien** : transports, commerces, écoles, santé et loisirs les plus proches (5 de chaque), sur le plan et avec les distances (OpenStreetMap) ;
 4. **le logement dans la ville** et 5. **qui vit dans ces logements** : habitants, logements, pièces, surfaces, époques, âges, ménages, revenus (INSEE, recensement 2023 et Filosofi) ;
 5 bis. **le DPE dans la ville** : la part des logements du même type par étiquette, de A à G, face à la France, l'étiquette du bien si l'agent l'a donnée, et le calendrier des interdictions de louer (ADEME) ;
-6. **le marché du quartier**, année par année, et toutes ses ventes en un nuage de points ;
+6. **le marché du quartier**, année par année, et combien de ventes à chaque tranche de prix au m² ;
 7. **les ventes signées** : le prix du milieu au m², le plan numéroté et le tableau des 10 ventes les plus proches ;
 8. **la concurrence**, si tu as lu les annonces ;
 9. **la fourchette**, seulement si l'agent l'a demandée ;
-10. **la liste de toutes les ventes du quartier** (les 60 plus récentes ; au-delà, « sur demande ») ;
+10. **la liste de toutes les ventes du quartier**, de la plus proche à la plus éloignée, avec les dates exactes (les 60 plus proches ; au-delà, « sur demande ») ;
 11. **la page contact**.
 
 Les plans, les lieux et les chiffres de l'INSEE viennent d'internet : si une source ne répond pas, la page correspondante est laissée de côté et le programme le dit. **Sans fourchette demandée, l'avis ne contient aucun prix pour le bien** (ni fourchette, ni valeur, ni prix conseillé) : le vendeur voit d'où viendra le prix, et l'agent l'annonce lui-même.
