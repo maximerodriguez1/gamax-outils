@@ -1,7 +1,7 @@
 {
   "name": "analyse-comparables",
-  "version": "5.0.0",
-  "description": "Pour les agents immobiliers : prépare le rendez-vous d'estimation avec les ventes signées autour du bien (DVF jusqu'au dernier semestre publié), la concurrence sur Leboncoin et un dossier PDF à leur nom.",
+  "version": "6.0.0",
+  "description": "Pour les agents immobiliers : prépare le rendez-vous d'estimation avec les ventes signées autour du bien (DVF jusqu'au dernier semestre publié), la concurrence sur Leboncoin et un avis de valeur PDF à leur nom (plans, quartier, INSEE).",
   "author": {
     "name": "Gamax Academy"
   },

@@ -935,6 +935,8 @@ def quartier_du_bien(ventes, lat, lon, surface, fin, ventes_tendance=None):
             "date": v["date"], "rue": v.get("rue") or "", "commune": v.get("commune"), "surface": v["surface"],
             "pieces": v.get("pieces"), "prix": v["prix"], "prix_m2": arrondi(v["prix_m2"], 10),
             "distance_m": arrondi(dist, 10),
+            "lat": round(v["lat"], 5) if v.get("lat") is not None else None,
+            "lon": round(v["lon"], 5) if v.get("lon") is not None else None,
             "remarque": ("prix au m² très éloigné des autres ventes" if len(pm) >= 8 and ecart > 0 and
                          (v["prix_m2"] < q1 - 1.5 * ecart or v["prix_m2"] > q3 + 1.5 * ecart) else None),
         } for v, _, dist in recents],
@@ -1212,6 +1214,8 @@ def analyser(args):
             "dependances": v["dependances"], "prix": v["prix"], "prix_m2": arrondi(v["prix_m2"], 10),
             "distance_m": arrondi(v["distance_m"], 10) if v.get("distance_m") is not None else None,
             "source": v.get("source"), "remarque": v.get("remarque"),
+            "lat": round(v["lat"], 5) if v.get("lat") is not None else None,
+            "lon": round(v["lon"], 5) if v.get("lon") is not None else None,
         })
 
     return 0, {

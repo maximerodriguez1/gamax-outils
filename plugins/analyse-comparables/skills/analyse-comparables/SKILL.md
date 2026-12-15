@@ -5,9 +5,9 @@ description: "À utiliser dès qu'un agent immobilier parle d'estimation, de ren
 
 # Analyse des comparables
 
-*Gamax Academy, version 5. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre la recherche Leboncoin dans le navigateur s'il en a un ; sinon l'agent copie-colle la page.*
+*Gamax Academy, version 6. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre la recherche Leboncoin dans le navigateur s'il en a un ; sinon l'agent copie-colle la page.*
 
-Ce skill prépare le **rendez-vous d'estimation** d'un agent immobilier. L'agent arrive chez le vendeur avec les ventes vraiment signées autour de chez lui et la concurrence que verront ses acheteurs, et il pose sur la table un **dossier imprimé** qui ne montre que des faits. Le prix, c'est lui qui l'annonce, de vive voix, au bon moment. Le skill sert aussi à vérifier un prix avant de signer un mandat.
+Ce skill prépare le **rendez-vous d'estimation** d'un agent immobilier. L'agent arrive chez le vendeur avec les ventes vraiment signées autour de chez lui et la concurrence que verront ses acheteurs, et il pose sur la table un **avis de valeur imprimé** à son nom : le bien, le quartier, la ville, les ventes signées, la concurrence. Le prix, c'est lui qui l'annonce, de vive voix, au bon moment, sauf s'il veut la fourchette imprimée. Le skill sert aussi à vérifier un prix avant de signer un mandat.
 
 Sa force, c'est qu'il ne devine rien. Chaque prix que tu cites vient du programme `scripts/comparables.py`, des ventes données par l'agent ou des annonces qu'il t'a montrées. Si un chiffre n'est pas dans le résultat, tu ne l'avances pas. Un vendeur conteste une estimation, il conteste beaucoup moins une vente signée dans sa rue, et l'agent perd tout crédit au premier chiffre inventé.
 
@@ -39,17 +39,18 @@ Le dossier est à son nom et à ses couleurs. Au début de la conversation, tant
 > 1. Vos prénom et nom
 > 2. Votre agence
 > 3. Votre téléphone, et votre e-mail si vous voulez qu'il figure
-> 4. Votre logo, si vous en avez un : envoyez l'image
+> 4. Votre logo et votre photo, si vous en avez : envoyez les images
 > 5. La couleur de votre agence : un code comme #1F4D45, ou « celle de mon logo »
+> 6. Si vous voulez qu'elles figurent : l'adresse de l'agence et son site
 
 - S'il a déjà donné une partie de ces informations (dans le même message que le bien, ou en collant sa fiche), ne redemande que ce qui manque. S'il a tout donné, passe directement au bien.
-- Le logo et la couleur sont facultatifs : sans logo, ses initiales s'affichent dans un carré à sa couleur ; sans couleur, le dossier est en bleu nuit. Le nom, l'agence et le téléphone sont obligatoires : pas de dossier sans eux.
+- Le logo, la photo, la couleur, l'adresse et le site de l'agence sont facultatifs : sans logo, ses initiales s'affichent dans un carré à sa couleur ; sans photo, la carte de l'agent n'en a pas ; sans couleur, le dossier est en bleu nuit. Le nom, l'agence et le téléphone sont obligatoires : pas de dossier sans eux.
 - « Celle de mon logo » : prends la couleur dominante du logo, hors blanc, noir et gris (par exemple avec Pillow), et dis-lui le code retenu en une ligne.
 - Une fois la fiche reçue, demande ce qui manque sur le bien.
 - Après le premier dossier de la conversation, donne-lui **sa fiche prête à recopier** pour les fois suivantes :
 
 > Pour la prochaine fois, collez ceci au début de votre message, et joignez votre logo :
-> Ma fiche : Julie Martin, Agence du Centre, 06 12 34 56 78, julie.martin@agence.fr, couleur #1F4D45.
+> Ma fiche : Julie Martin, Agence du Centre, 06 12 34 56 78, julie.martin@agence.fr, couleur #1F4D45, 26 rue des Trois Cailloux 80000 Amiens, www.agenceducentre.fr.
 
 ## Étape 1 : comprendre ce que veut l'agent
 
@@ -61,7 +62,9 @@ Deux cas, souvent clairs dès son premier message :
 
 ## Étape 2 : rassembler les informations
 
-Il te faut : **l'adresse** (numéro, rue, ville), **appartement ou maison**, **la surface habitable** (loi Carrez pour un appartement) et **le nombre de pièces**. Utile en plus : les points forts et les défauts (étage et ascenseur, extérieur, état et travaux, DPE, vue, stationnement, nuisances), et le prix que le vendeur a en tête.
+Il te faut : **l'adresse** (numéro, rue, ville), **appartement ou maison**, **la surface habitable** (loi Carrez pour un appartement) et **le nombre de pièces**. Utile en plus : les points forts et les défauts (étage et ascenseur, extérieur, état et travaux, DPE, vue, stationnement, nuisances), le nombre de chambres, le prix que le vendeur a en tête, et **le nom du vendeur** (« Madame Dupont ») : il figure sur la couverture de l'avis de valeur.
+
+Dans le même message, demande-lui s'il veut **la fourchette de prix imprimée** dans l'avis de valeur (« Voulez-vous que la fourchette figure dans le dossier, ou préférez-vous l'annoncer de vive voix ? »). Par défaut, elle n'y est pas.
 
 Demande en **un seul message** ce qui manque sur le bien, et seulement ce qui manque. La fiche de l'agent vient avant (voir plus haut).
 
@@ -176,42 +179,62 @@ Réponds d'abord oui ou non, en une phrase, avec l'écart. Ensuite, l'essentiel,
 
 Ce que tu proposes reste une proposition : l'agent valide ou change.
 
-## Étape 6 : le dossier à remettre au vendeur
+## Étape 6 : l'avis de valeur à remettre au vendeur
 
-Le dossier est un dossier de 4 à 6 pages A4, au nom et aux couleurs de l'agent, que le programme met en page tout seul : une couverture sobre avec son logo ; un résumé du quartier (le prix du milieu des ventes signées à moins de 500 m ces 12 derniers mois, un graphique de toutes ces ventes et les 10 plus proches) ; les biens en vente en face, si l'agent a envoyé sa recherche ; l'évolution des prix du quartier année par année ; et la liste de toutes les ventes du quartier (les 60 plus récentes ; au-delà, le dossier précise que la liste complète est disponible sur demande). **Il ne contient aucun prix pour le bien** : ni fourchette, ni valeur, ni prix conseillé. C'est voulu : le vendeur voit d'où viendra le prix, et l'agent l'annonce lui-même.
+Le programme met en page tout seul un **avis de valeur** de 9 à 12 pages A4, au nom et aux couleurs de l'agent :
+1. **la couverture** : la date et le nom du vendeur, « Avis de valeur », la carte de l'agent (photo, nom, téléphone, e-mail), le plan du quartier avec le bien et ses informations clés ;
+2. **votre bien** : l'adresse, le plan rapproché, les points forts et ce que regardent les acheteurs ;
+3. **autour de votre bien** : gares, commerces et écoles les plus proches, sur le plan et avec les distances (OpenStreetMap) ;
+4. **le logement dans la ville** et 5. **qui vit dans ces logements** : habitants, logements, pièces, surfaces, époques, âges, ménages, revenus (INSEE, recensement 2023 et Filosofi) ;
+6. **le marché du quartier**, année par année, et toutes ses ventes en un nuage de points ;
+7. **les ventes signées** : le prix du milieu au m², le plan numéroté et le tableau des 10 ventes les plus proches ;
+8. **la concurrence**, si tu as lu les annonces ;
+9. **la fourchette**, seulement si l'agent l'a demandée ;
+10. **la liste de toutes les ventes du quartier** (les 60 plus récentes ; au-delà, « sur demande ») ;
+11. **la page contact**.
+
+Les plans, les lieux et les chiffres de l'INSEE viennent d'internet : si une source ne répond pas, la page correspondante est laissée de côté et le programme le dit. **Sans fourchette demandée, l'avis ne contient aucun prix pour le bien** (ni fourchette, ni valeur, ni prix conseillé) : le vendeur voit d'où viendra le prix, et l'agent l'annonce lui-même.
 
 1. Écris `infos.json` :
 
 ```json
 {"agent": {"nom": "Julie Martin", "agence": "Agence du Centre", "telephone": "06 12 34 56 78",
-           "email": null, "logo": "/chemin/du/logo.png", "couleur": "#1F4D45"},
- "bien": {"adresse": "12 rue Sainte-Catherine, 33000 Bordeaux", "description": "Appartement de 65 m², 3 pièces",
+           "email": "julie.martin@agence.fr", "logo": "/chemin/du/logo.png", "photo": "/chemin/de/la/photo.jpg",
+           "couleur": "#1F4D45", "titre": "Conseillère immobilier",
+           "adresse_agence": "26 rue des Trois Cailloux, 80000 Amiens", "site": "www.agenceducentre.fr"},
+ "vendeur": "Madame Dupont",
+ "bien": {"adresse": "12 rue Sainte-Catherine, 33000 Bordeaux", "chambres": 2, "etage": "3e étage", "dpe": "D",
           "atouts": ["Pièce de vie traversante", "Cave"],
-          "points": ["2e étage sans ascenseur", "DPE D"]},
- "ventes_du_dossier": [{"date": "2025-09-12", "prix": 273800}, {"date": "2025-11-05", "prix": 312796}],
+          "points": ["3e étage sans ascenseur", "DPE D"]},
+ "estimation": {"afficher": false},
+ "ventes_du_dossier": [],
  "en_vente": null}
 ```
 
+   - `vendeur` : comme l'agent l'a écrit (« Madame Dupont », « M. et Mme Martin ») ; sinon `null`, la couverture ne porte que la date.
    - `atouts` et `points` : seulement ce que l'agent t'a dit, en mots courts et neutres. Les points sont « ce que regardent les acheteurs », pas des défauts : « 2e étage sans ascenseur », jamais « mal placé » ou « vétuste ». Le vendeur va les lire.
-   - Le résumé montre tout seul les 10 ventes les plus proches du quartier, et la dernière partie la liste de toutes ses ventes (60 au plus) : tu n'as rien à choisir. N'ajoute `ventes_du_dossier` (liste de date et prix exacts tirés de `analyse.json`) que si l'agent veut des ventes précises dans le résumé.
-   - `logo` : le chemin de l'image envoyée par l'agent (convertie si ce n'est pas un JPEG ; sinon ses initiales la remplacent, préviens-le). `couleur` : le code de sa fiche. Aucune photo du bien dans le dossier.
+   - `chambres`, `etage`, `dpe` : seulement s'il te les a donnés ; ils s'affichent en étiquettes à côté du type, de la surface et des pièces.
+   - `estimation` : `{"afficher": true}` seulement si l'agent veut la fourchette imprimée. Elle reprend alors la fourchette du programme. S'il veut ses propres chiffres, ajoute `"basse"` et `"haute"` **tels qu'il te les a donnés**, jamais inventés par toi.
+   - `ventes_du_dossier` (date et prix exacts tirés de `analyse.json`) : seulement si l'agent veut des ventes précises sur la page des ventes signées ; sinon, laisse la liste vide.
+   - `logo` et `photo` : les chemins des images envoyées par l'agent (converties si ce ne sont pas des JPEG ; sinon elles sont laissées de côté, préviens-le). `titre` : « Conseiller immobilier » par défaut. Aucune photo du bien dans le dossier.
+   - `en_vente` (outil des biens qui ne se vendent pas) : prix affiché, honoraires, en ligne depuis, visites, offres ; ils s'affichent sur la page « Votre bien ».
 2. Lance :
 
 ```bash
-python3 DOSSIER/scripts/dossier.py --analyse analyse.json --infos infos.json --sortie "Etude de marche - Rue Sainte-Catherine.pdf" \
+python3 DOSSIER/scripts/dossier.py --analyse analyse.json --infos infos.json --sortie "Avis de valeur - Rue Sainte-Catherine.pdf" \
   --liste "Ventes du quartier - Rue Sainte-Catherine.csv"
 ```
 
-   Mets le PDF et le fichier des ventes dans le dossier de travail de l'agent (celui qu'il a ouvert dans l'application), avec le nom de la rue du bien, et donne-lui le chemin. Code 1 : une information de la fiche manque, demande-la. Code 2 : aucune vente comparable, pas de dossier.
-3. Donne-le à l'agent avec une phrase : « Voici votre dossier : imprimez-le et posez-le sur la table. Il ne montre que des faits ; le prix, c'est vous qui l'annoncez. » Joins le fichier des ventes du quartier (il s'ouvre avec Excel) : « Et voici toutes les ventes du quartier, si votre vendeur veut la liste complète. »
+   Il faut compter une minute la première fois dans un quartier (plans, lieux, INSEE), quelques secondes ensuite. Mets le PDF et le fichier des ventes dans le dossier de travail de l'agent (celui qu'il a ouvert dans l'application), avec le nom de la rue du bien, et donne-lui le chemin. Code 1 : une information de la fiche manque, demande-la. Code 2 : aucune vente comparable, pas de dossier. Les lignes « Attention : » disent ce qui a été laissé de côté : répète-les à l'agent en une phrase.
+3. Donne-le à l'agent avec une phrase : « Voici votre avis de valeur : imprimez-le et posez-le sur la table. » Joins le fichier des ventes du quartier (il s'ouvre avec Excel) : « Et voici toutes les ventes du quartier, si votre vendeur veut la liste complète. »
 
-Si l'agent change une information (sa fiche, un atout, une page d'annonces), refais le dossier.
+Si l'agent change une information (sa fiche, un atout, une page d'annonces, la fourchette), refais le dossier.
 
 ## Ce qu'il ne faut pas faire
 - Tirer la valeur du bien des annonces. Elles montrent la concurrence, pas le prix de marché.
 - Citer un prix au m² « de mémoire » ou trouvé sur un site d'estimation.
 - Promettre un délai de vente ou un nombre d'offres.
-- Mettre un prix, une fourchette ou une valeur du bien dans le dossier, ou le modifier à la main.
+- Mettre un prix, une fourchette ou une valeur du bien dans le dossier sans que l'agent l'ait demandé, ou modifier le PDF à la main.
 - Montrer le numéro exact des biens vendus, ou dire « dans votre immeuble ».
 - Lire d'autres portails que la recherche Leboncoin du programme, lire plus de 2 pages, ouvrir les annonces une par une, ou passer une vérification anti-robot à la place de l'agent.
 - Recopier dans le dossier les photos, les textes des annonces ou les noms des agences concurrentes : seuls le quartier, la surface, le prix, l'étage et la baisse y figurent.

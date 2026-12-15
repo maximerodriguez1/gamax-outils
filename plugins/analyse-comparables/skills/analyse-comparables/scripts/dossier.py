@@ -15,6 +15,7 @@ Codes de sortie : 0 fait, 1 informations manquantes, 2 aucune vente comparable.
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -226,6 +227,7 @@ def formater_vente(v):
         "pieces": str(v["pieces"]) if v.get("pieces") else "–",
         "prix": euros(v["prix"]),
         "prix_m2": euros_m2(v["prix_m2"]),
+        "lat": v.get("lat"), "lon": v.get("lon"),
     }
 
 
@@ -400,6 +402,8 @@ class Marque:
         self.logo = preparer_image(agent.get("logo"), "Logo", avertissements)
         self.initiales = initiales(agent)
         self.agent = agent
+        self.photo = preparer_image(agent.get("photo"), "Photo de l'agent", avertissements)
+        self.vendeur = None
 
     def pastille(self, page, x, y, cote, taille_texte):
         """Le logo (dans un cadre de cote × 3 de large au plus) ou les initiales dans un carré ; renvoie la largeur."""
@@ -453,6 +457,8 @@ L = D - M              # largeur utile
 
 
 def entete(page, marque, numero, rubrique, titre):
+    if marque.vendeur:
+        a_droite(page, D, 46, une_ligne(f"Avis de valeur · {marque.vendeur}", L, 7.5), 7.5, "texte", GRIS)
     etiquette(page, M, 78, f"{numero:02d} · {rubrique}", marque.couleur)
     return paragraphe(page, M, 116, titre, L, 33, "titre", TEXTE, 1.05) + 8
 
@@ -546,44 +552,85 @@ def liste(page, x, y, titre, elements, largeur, marque):
 
 # --------------------------------------------------------------------------- les pages
 
-def page_couverture(page, analyse, infos, jour, marque):
+def puces(page, x, y, textes, fond, couleur_texte, taille=8.5, largeur_max=None):
+    """Petites étiquettes arrondies côte à côte (type, surface, pièces…) ; renvoie le y du bas."""
+    x0, h = x, taille * 2.3
+    for t in textes:
+        l = mesure(t, taille, "moyen") + 16
+        if largeur_max and x + l > x0 + largeur_max:
+            x, y = x0, y + h + 6
+        page.rect(x, y, l, h, remplissage=fond)
+        ecrire(page, x + 8, y + h / 2 + taille * 0.36, t, taille, "moyen", couleur_texte)
+        x += l + 6
+    return y + h
+
+
+def infos_cles(analyse, infos):
+    """Les étiquettes du bien : type, surface, pièces, puis ce que l'agent a donné (chambres, étage, DPE)."""
+    a, b = analyse.get("bien") or {}, infos.get("bien") or {}
+    out = [(a.get("type") or "bien").capitalize()]
+    if a.get("surface"):
+        out.append(surface(a["surface"]))
+    if a.get("pieces"):
+        out.append(f"{a['pieces']} pièces")
+    for cle, format_ in (("chambres", "{} ch."), ("etage", "{}"), ("dpe", "DPE {}")):
+        if b.get(cle) not in (None, ""):
+            out.append(format_.format(b[cle]))
+    return out
+
+
+def page_couverture(page, analyse, infos, jour, marque, ctx=None):
+    """Couverture « Avis de valeur » : date et vendeur, carte de l'agent, plan du quartier et le bien."""
     agent, bien_i, bien_a = infos["agent"], infos.get("bien") or {}, analyse.get("bien") or {}
-    m = 54
-    largeur = A4_L - 2 * m
-    w = marque.pastille(page, m, 52, 40, 13)
-    ecrire(page, m + w + 12, 76.5, une_ligne(agent["agence"], largeur - w - 140, 11.5, "fort"), 11.5, "fort")
-    mois = _date(jour)
-    a_droite(page, m + largeur, 76.5, f"{MOIS[mois.month - 1]} {mois.year}".upper(), 7.5, "moyen", GRIS, 1.3)
+    m, largeur = 54, A4_L - 108
+    w = marque.pastille(page, m, 48, 36, 12)
+    ecrire(page, m + w + 12, 70, une_ligne(agent["agence"], largeur - w - 12, 11.5, "fort"), 11.5, "fort")
 
-    y = 345
-    etiquette(page, m, y, "Étude de marché")
-    y = paragraphe(page, m, y + 50, "Votre bien face au marché", largeur, 48, "titre", TEXTE, 1.02) - 22
-    page.rect(m, y, 72, 3, remplissage=marque.couleur)
+    bandeau = _date(jour).strftime("%d/%m/%Y") + (f"  |  {infos['vendeur']}" if infos.get("vendeur") else "")
+    lb = mesure(bandeau, 9.5, "moyen") + 24
+    page.rect(m, 122, lb, 24, remplissage=TEXTE)
+    ecrire(page, m + 12, 138, bandeau, 9.5, "moyen", (1, 1, 1))
+    ecrire(page, m, 222, "Avis", 64, "titre_fort", TEXTE)
+    ecrire(page, m, 286, "de valeur", 64, "titre_fort", TEXTE)
+
+    # carte de l'agent
+    cx, cy, cl, ch = 318, 168, A4_L - m - 318, 124
+    page.rect(cx, cy, cl, ch, remplissage=teinte(marque.couleur, 0.08))
+    tx = cx + 16
+    if marque.photo:
+        page.image_ronde(marque.photo[0], cx + 44, cy + 44, 28)
+        tx = cx + 84
+    ecrire(page, tx, cy + 36, une_ligne(agent["nom"], cx + cl - tx - 12, 12.5, "fort"), 12.5, "fort")
+    ecrire(page, tx, cy + 52, une_ligne(agent.get("titre") or "Conseiller immobilier", cx + cl - tx - 12, 9),
+           9, "texte", GRIS)
+    yl = cy + 86
+    for ligne_ in (agent["telephone"], agent.get("email")):
+        if ligne_:
+            ecrire(page, cx + 16, yl, une_ligne(ligne_, cl - 32, 9.5), 9.5, "texte", TEXTE)
+            yl += 16
+
+    # plan à gauche, bandeau du bien à droite, pleine largeur
+    haut, bas = 352, 742
+    pl = (ctx or {}).get("plan_couverture")
+    if pl:
+        dessiner_plan(page, 0, haut, A4_L / 2, bas - haut, pl, marque, bien=(bien_a.get("lat"), bien_a.get("lon")))
+    else:
+        page.rect(0, haut, A4_L / 2, bas - haut, remplissage=teinte(marque.couleur, 0.12))
+    page.rect(A4_L / 2, haut, A4_L / 2, bas - haut, remplissage=marque.couleur)
+    blanc = (1, 1, 1)
+    x2 = A4_L / 2 + 30
+    lp = A4_L - m - x2  # le texte s'arrête à la marge de droite
+    y = paragraphe(page, x2, haut + 150, "Informations clés du bien", lp, 17, "fort", blanc, 1.25) + 6
     adresse = bien_i.get("adresse") or bien_a.get("adresse_trouvee") or ""
-    y = paragraphe(page, m, y + 34, adresse, largeur, 14, "moyen", TEXTE, 1.35)
-    description = bien_i.get("description") or (
-        f"{(bien_a.get('type') or 'bien').capitalize()} · {surface(bien_a['surface'])}"
-        + (f" · {bien_a['pieces']} pièces" if bien_a.get("pieces") else ""))
-    y = paragraphe(page, m, y + 2, description, largeur, 12, "texte", GRIS, 1.4)
+    y = paragraphe(page, x2, y, adresse, lp, 10.5, "texte", blanc, 1.4) + 8
+    puces(page, x2, y, infos_cles(analyse, infos), blanc, TEXTE, 8.5, lp)
 
-    en_vente = infos.get("en_vente") or {}
-    faits = [f for f in (f"En vente depuis {en_vente['en_ligne_depuis']}" if en_vente.get("en_ligne_depuis") else None,
-                         pluriel(en_vente["visites"], "visite") if en_vente.get("visites") is not None else None,
-                         pluriel(en_vente["offres"], "offre") if en_vente.get("offres") is not None else None) if f]
-    if faits:
-        y = paragraphe(page, m, y + 14, " · ".join(faits), largeur, 11, "moyen", TEXTE, 1.4)
-    prix = en_vente.get("prix_affiche")
-    if prix and bien_a.get("surface"):
-        ligne = f"Prix affiché : {euros(prix)} ({euros_m2(round(prix / bien_a['surface'] / 10) * 10)})"
-        if en_vente.get("honoraires"):
-            ligne += f", honoraires {en_vente['honoraires']}"
-        paragraphe(page, m, y + (2 if faits else 14), ligne, largeur, 11, "texte", GRIS, 1.4)
-
-    page.ligne(m, 724, m + largeur, 724, FILET, 0.8)
-    etiquette(page, m, 746, "Préparé par")
-    ecrire(page, m, 767, une_ligne(agent["nom"], largeur, 12.5, "fort"), 12.5, "fort")
-    contact = agent["telephone"] + (f" · {agent['email']}" if agent.get("email") else "")
-    ecrire(page, m, 784, une_ligne(contact, largeur, 10), 10, "texte", GRIS)
+    ecrire(page, m, 772, une_ligne(agent["agence"], largeur, 9.5, "fort"), 9.5, "fort")
+    y = 787
+    for ligne_ in (agent.get("adresse_agence"), agent.get("site")):
+        if ligne_:
+            ecrire(page, m, y, une_ligne(ligne_, largeur, 9), 9, "texte", GRIS)
+            y += 14
 
 
 COLONNES_VENTES = [("Date", 58, "g"), ("Rue", 160, "g"), ("Distance", 52, "d"), ("Surface", 50, "d"),
@@ -594,7 +641,7 @@ def cellules(l):
     return [l["date"], l["rue"], l["distance"], l["surface"], l["pieces"], l["prix"], l["prix_m2"]]
 
 
-def page_ventes(page, analyse, infos, lignes, marque, numero):
+def page_ventes(page, analyse, infos, lignes, marque, numero, ctx=None):
     q = quartier(analyse)
     c, crit = (q, q) if q else (analyse["comparables"], analyse.get("criteres") or {})
     n = c["nombre"]
@@ -626,13 +673,25 @@ def page_ventes(page, analyse, infos, lignes, marque, numero):
     y = chiffre_cle(page, y + 8, marque, euros_m2(c["prix_m2_median"]),
                     "prix du milieu au m² : la moitié des ventes au-dessus, l'autre en dessous",
                     f"Votre prix affiché : {euros_m2(repere)}" if repere else None)
-    valeurs = c.get("prix_m2_tous") or [v["prix_m2"] for v in (c.get("ventes") or analyse.get("ventes") or [])]
-    y = nuage(page, y + 16, marque, list(valeurs), c["prix_m2_median"], repere)
-
-    if q:
-        etiquette(page, M, y + 6, f"Les {len(lignes)} ventes les plus proches de votre bien", marque.couleur)
-        y += 12
-    y = tableau(page, y + 4, COLONNES_VENTES, [cellules(l) for l in lignes], marque)
+    pl = (ctx or {}).get("plan_ventes")
+    bien_a = analyse.get("bien") or {}
+    if pl and any(l.get("lat") is not None for l in lignes):
+        y += 14
+        points = [(l["lat"], l["lon"], str(i + 1), marque.couleur) for i, l in enumerate(lignes) if l.get("lat") is not None]
+        dessiner_plan(page, M, y, L, 205, pl, marque, bien=(bien_a.get("lat"), bien_a.get("lon")), points=points)
+        y += 205 + 4
+        colonnes = [("", 20, "g")] + [(t, (140 if t == "Rue" else l_), a) for t, l_, a in COLONNES_VENTES]
+        y0 = y + 4
+        y = tableau(page, y0, colonnes, [[""] + cellules(l) for l in lignes], marque, h=18, taille=8.5)
+        for i in range(len(lignes)):
+            pastille_numero(page, M + 9, y0 + 17 + i * 18 + 9, str(i + 1), marque.couleur, 6.4)
+    else:
+        valeurs = c.get("prix_m2_tous") or [v["prix_m2"] for v in (c.get("ventes") or analyse.get("ventes") or [])]
+        y = nuage(page, y + 16, marque, list(valeurs), c["prix_m2_median"], repere)
+        if q:
+            etiquette(page, M, y + 6, f"Les {len(lignes)} ventes les plus proches de votre bien", marque.couleur)
+            y += 12
+        y = tableau(page, y + 4, COLONNES_VENTES, [cellules(l) for l in lignes], marque)
     if ventes_de_l_agent(analyse):
         source = "Source : ventes signées fournies par votre conseiller. Rues indiquées sans numéro."
     else:
@@ -718,7 +777,7 @@ def page_concurrence(page, analyse, infos, jour, marque, numero):
     ecrire(page, M, y + 4, f"Relevé {source} le {date_longue(jour)}.", 7.5, "texte", GRIS)
 
 
-def page_marche(page, analyse, infos, marque, numero):
+def page_marche(page, analyse, infos, marque, numero, ctx=None):
     ville = commune(analyse)
     y = entete(page, marque, numero, "Le marché", dict(titres_pages(analyse))["marche"])
     tq = tendance_du_quartier(analyse)
@@ -756,16 +815,15 @@ def page_marche(page, analyse, infos, marque, numero):
                  "Pas assez de ventes publiées dans la commune pour suivre l'évolution des prix.")
         y = paragraphe(page, M, y, texte, L, 10.5, "texte", GRIS, 1.55)
 
-    bien = infos.get("bien") or {}
-    atouts, points = bien.get("atouts") or [], bien.get("points") or []
-    if atouts or points:
-        y += 28
+    q = quartier(analyse)
+    c_ = q or analyse.get("comparables") or {}
+    valeurs = list(c_.get("prix_m2_tous") or [])
+    if valeurs and y < 560 and (ctx or {}).get("plan_ventes"):  # sans plan, le nuage est sur la page des ventes
+        y += 30
         page.ligne(M, y, D, y, FILET, 0.8)
-        y += 24
-        demi = (L - 32) / 2
-        ya = liste(page, M, y, "Ses atouts", atouts, demi, marque) if atouts else y
-        yp = liste(page, M + demi + 32, y, "Ce que regardent les acheteurs", points, demi, marque) if points else y
-        y = max(ya, yp)
+        etiquette(page, M, y + 24, "Les ventes du quartier, une par point" if q else "Les ventes retenues, une par point",
+                  marque.couleur)
+        nuage(page, y + 34, marque, valeurs, c_["prix_m2_median"])
 
 
 def page_sources(page, analyse, infos, jour, marque, numero):
@@ -806,7 +864,7 @@ def page_sources(page, analyse, infos, jour, marque, numero):
 def pieds_de_page(pdf, marque):
     """Pied des pages intérieures : la marque de l'agent à gauche, le numéro à droite (pas sur la couverture)."""
     total, agent = len(pdf.pages), marque.agent
-    for i, page in enumerate(pdf.pages[1:], start=2):
+    for i, page in enumerate(pdf.pages[1:-1], start=2):  # ni la couverture, ni la page contact
         page.ligne(M, 797, D, 797, FILET, 0.6)
         numero = f"{i} / {total}"
         if marque.logo:
@@ -821,31 +879,380 @@ def pieds_de_page(pdf, marque):
         a_droite(page, D, 816, numero, 7.5, "texte", GRIS)
 
 
+# --------------------------------------------------------------------------- plans, repères et barres
+
+COULEURS_POI = {"Transports": (0.16, 0.38, 0.74), "Commerces": (0.18, 0.55, 0.33), "Écoles": (0.55, 0.3, 0.66)}
+
+
+def repere_bien(page, x, y, couleur):
+    """Épingle du bien : la pointe est sur le point (x, y)."""
+    page.polygone([(x - 6.2, y - 13), (x + 6.2, y - 13), (x, y)], (1, 1, 1))
+    page.cercle(x, y - 17, 9.2, (1, 1, 1))
+    page.polygone([(x - 5, y - 13.5), (x + 5, y - 13.5), (x, y - 1.5)], couleur)
+    page.cercle(x, y - 17, 7.8, couleur)
+    page.cercle(x, y - 17, 2.8, (1, 1, 1))
+
+
+def pastille_numero(page, x, y, texte, couleur, r=7.2):
+    page.cercle(x, y, r + 1.3, (1, 1, 1))
+    page.cercle(x, y, r, couleur)
+    centre(page, x, y + 2.6, texte, 7 if len(texte) < 2 else 6.2, "fort", (1, 1, 1))
+
+
+def dessiner_plan(page, x, y, l, h, pl, marque, bien=None, points=()):
+    """Le plan dans le cadre, le bien en épingle, les points numérotés : [(lat, lon, texte, couleur)]."""
+    page.image_jpeg(pl["chemin"], x, y, l, h)
+    poses = []
+    for la, lo, texte, couleur in points:
+        pos = ctx_position(pl, x, y, l, h, la, lo)
+        if not pos:
+            continue
+        px, py, tour = pos[0], pos[1], 0
+        # deux repères au même endroit (même immeuble) : on décale le suivant en couronne autour du point
+        while any((px - qx) ** 2 + (py - qy) ** 2 < 15 ** 2 for qx, qy in poses) and tour < 12:
+            angle = math.radians(tour * 60 - 30)
+            rayon = 17 if tour < 6 else 33
+            px, py = pos[0] + rayon * math.cos(angle), pos[1] + rayon * math.sin(angle)
+            tour += 1
+        if (px, py) != pos:
+            page.ligne(pos[0], pos[1], px, py, couleur, 0.8)
+        poses.append((px, py))
+        pastille_numero(page, px, py, texte, couleur)
+    if bien and bien[0] is not None:
+        pos = ctx_position(pl, x, y, l, h, bien[0], bien[1])
+        if pos:
+            repere_bien(page, pos[0], pos[1], marque.couleur)
+    lib = pl.get("source") or "Plan IGN"
+    lw = mesure(lib, 6.5) + 8
+    page.rect(x + l - lw, y + h - 12, lw, 12, remplissage=(1, 1, 1))
+    ecrire(page, x + l - lw + 4, y + h - 3.5, lib, 6.5, "texte", GRIS)
+
+
+def ctx_position(pl, x, y, l, h, lat, lon):
+    s_, o, n, e = pl["emprise"]
+    if lat is None or lon is None or not (s_ <= lat <= n and o <= lon <= e):
+        return None
+    return x + (lon - o) / (e - o) * l, y + (n - lat) / (n - s_) * h
+
+
+def barres(page, x, y, largeur, titre, parts, marque, france=None, mise_en_avant=None, h=15):
+    """Barres horizontales : libellé, barre, part en %. `france` : repère gris des parts nationales."""
+    ecrire(page, x, y, titre, 10, "moyen", TEXTE)
+    y += 14
+    if not parts:
+        return y
+    col_lib, col_val = min(largeur * 0.42, max(mesure(lib, 8) for lib, _, _ in parts) + 12), 34
+    lmax = largeur - col_lib - col_val
+    pmax = max([p for _, p, _ in parts] + [p for _, p, _ in (france or [])] + [1])
+    fr = {lib: p for lib, p, _ in (france or [])}
+    for lib, part, _n in parts:
+        a_droite(page, x + col_lib - 8, y + h / 2 + 3, une_ligne(lib, col_lib - 8, 8), 8, "texte", GRIS)
+        lb = max(1.5, lmax * part / pmax)
+        couleur = marque.couleur if lib == mise_en_avant else teinte(marque.couleur, 0.45)
+        page.rect(x + col_lib, y + 3, lb, h - 6, remplissage=couleur)
+        if lib in fr:
+            xf = x + col_lib + lmax * fr[lib] / pmax
+            page.ligne(xf, y + 1, xf, y + h - 1, TEXTE, 1.1)
+        ecrire(page, x + col_lib + lb + 5, y + h / 2 + 3, f"{part}{NBSP}%", 8, "moyen" if lib == mise_en_avant else "texte",
+               TEXTE)
+        y += h
+    return y + 4
+
+
+def tranche_pieces(pieces):
+    if not pieces:
+        return None
+    return "6 p. et +" if pieces >= 6 else f"{pieces} p."
+
+
+def tranche_surface(surf):
+    if not surf:
+        return None
+    for borne, lib in ((30, "< 30 m²"), (40, "30-39"), (60, "40-59"), (80, "60-79"), (100, "80-99"), (120, "100-119")):
+        if surf < borne:
+            return lib
+    return "120 m² et +"
+
+
+# --------------------------------------------------------------------------- pages de l'avis de valeur
+
+def page_bien(page, analyse, infos, marque, numero, ctx):
+    bien_i, bien_a = infos.get("bien") or {}, analyse.get("bien") or {}
+    y = entete(page, marque, numero, "Votre bien", "Votre bien")
+    adresse = bien_i.get("adresse") or bien_a.get("adresse_trouvee") or ""
+    y = paragraphe(page, M, y, adresse, L, 12, "moyen", TEXTE, 1.4)
+    y = puces(page, M, y + 2, infos_cles(analyse, infos), teinte(marque.couleur, 0.1), TEXTE, 8.5, L) + 14
+    en_vente = infos.get("en_vente") or {}
+    faits = [f for f in (f"En vente depuis {en_vente['en_ligne_depuis']}" if en_vente.get("en_ligne_depuis") else None,
+                         pluriel(en_vente["visites"], "visite") if en_vente.get("visites") is not None else None,
+                         pluriel(en_vente["offres"], "offre") if en_vente.get("offres") is not None else None) if f]
+    prix = en_vente.get("prix_affiche")
+    if prix and bien_a.get("surface"):
+        faits.append(f"prix affiché {euros(prix)} ({euros_m2(round(prix / bien_a['surface'] / 10) * 10)})"
+                     + (f", honoraires {en_vente['honoraires']}" if en_vente.get("honoraires") else ""))
+    if faits:
+        y = paragraphe(page, M, y, " · ".join(faits), L, 10.5, "moyen", TEXTE, 1.45) + 10
+    y += 4
+    pl = (ctx or {}).get("plan_bien")
+    if pl:
+        dessiner_plan(page, M, y, L, 250, pl, marque, bien=(bien_a.get("lat"), bien_a.get("lon")))
+        y += 250 + 26
+    if bien_i.get("description_longue"):
+        y = paragraphe(page, M, y, bien_i["description_longue"], L, 10.5, "texte", TEXTE, 1.55) + 14
+    atouts, points = bien_i.get("atouts") or [], bien_i.get("points") or []
+    if atouts or points:
+        page.ligne(M, y, D, y, FILET, 0.8)
+        y += 24
+        demi = (L - 32) / 2
+        ya = liste(page, M, y, "Points forts", atouts, demi, marque) if atouts else y
+        yp = liste(page, M + demi + 32, y, "Ce que regardent les acheteurs", points, demi, marque) if points else y
+        y = max(ya, yp)
+
+
+def page_quartier(page, analyse, marque, numero, ctx):
+    bien_a = analyse.get("bien") or {}
+    poi, pl = ctx["poi"], ctx.get("plan_quartier")
+    y = entete(page, marque, numero, "Le quartier", "Autour de votre bien")
+    points, numeros = [], {}
+    n = 0
+    for cat in ("Transports", "Commerces", "Écoles"):
+        for p_ in poi.get(cat, []):
+            n += 1
+            numeros[id(p_)] = n
+            points.append((p_["lat"], p_["lon"], str(n), COULEURS_POI[cat]))
+    if pl:
+        dessiner_plan(page, M, y, L, 300, pl, marque, bien=(bien_a.get("lat"), bien_a.get("lon")), points=points)
+        y += 300 + 26
+    col = (L - 2 * 18) / 3
+    for i, cat in enumerate(("Transports", "Commerces", "Écoles")):
+        x = M + i * (col + 18)
+        couleur = COULEURS_POI[cat]
+        page.rect(x, y - 9, 3, 12, remplissage=couleur)
+        ecrire(page, x + 9, y + 1, cat, 10.5, "fort", TEXTE)
+        yy = y + 22
+        elements = poi.get(cat, [])
+        if not elements:
+            ecrire(page, x, yy, "Aucun à moins de 800 m", 8.5, "texte", GRIS)
+        for p_ in elements:
+            pastille_numero(page, x + 7, yy - 3, str(numeros[id(p_)]), couleur, 6.4)
+            dist = f"{nombre(p_['distance_m'])}{NBSP}m"
+            a_droite(page, x + col, yy, dist, 8.5, "texte", GRIS)
+            lignes_ = ps.couper(insecables(p_["nom"]), col - 20 - mesure(dist, 8.5) - 6, 8.5, False, _police("texte"))
+            for j, l_ in enumerate(lignes_[:2]):
+                ecrire(page, x + 18, yy + j * 11, l_, 8.5, "texte", TEXTE)
+            yy += 11 * min(2, len(lignes_)) + 9
+    ecrire(page, M, 786, "Distances à vol d'oiseau. Lieux : © les contributeurs d'OpenStreetMap. Plan : IGN.",
+           7, "texte", GRIS)
+
+
+def page_logement(page, analyse, marque, numero, ctx):
+    ins, ville = ctx["insee"], commune(analyse) or "la commune"
+    bien_a = analyse.get("bien") or {}
+    type_pl = "appartements" if ins["type"] == "appartement" else "maisons"
+    y = entete(page, marque, numero, "Statistiques", f"Le logement à {ville}")
+    cases = []
+    if ins.get("habitants"):
+        cases.append((nombre(ins["habitants"]), "habitants"))
+    if ins.get("logements"):
+        cases.append((nombre(ins["logements"]), "logements"))
+    if ins.get("appartements") and ins.get("logements"):
+        cases.append((f"{round(100 * ins['appartements'] / ins['logements'])}{NBSP}%", "d'appartements"))
+    if ins.get("hlm") and ins.get("residences_principales"):
+        cases.append((f"{round(100 * ins['hlm'] / ins['residences_principales'])}{NBSP}%",
+                      "de logements HLM (résidences principales)"))
+    if cases:
+        page.ligne(M, y, D, y, FILET, 0.8)
+        lc = L / len(cases)
+        for i, (v, lib) in enumerate(cases):
+            xx = M + i * lc + (0 if i == 0 else 12)
+            if i:
+                page.ligne(M + i * lc, y + 10, M + i * lc, y + 58, FILET, 0.8)
+            ecrire(page, xx, y + 36, une_ligne(v, lc - 16, 24, "titre_fort"), 24, "titre_fort", marque.couleur)
+            paragraphe(page, xx, y + 52, lib, lc - 16, 8, "texte", GRIS, 1.3)
+        y += 76
+        page.ligne(M, y, D, y, FILET, 0.8)
+        y += 30
+    demi = (L - 30) / 2
+    ya = barres(page, M, y, demi, f"Les {type_pl} par nombre de pièces", ins.get("pieces"), marque,
+                ins.get("pieces_france"), tranche_pieces(bien_a.get("pieces")))
+    yb = barres(page, M + demi + 30, y, demi, f"Les {type_pl} par surface", ins.get("surfaces"), marque,
+                ins.get("surfaces_france"), tranche_surface(bien_a.get("surface")))
+    y = max(ya, yb) + 18
+    y = barres(page, M, y, demi, f"Les {type_pl} par époque de construction", ins.get("epoques"), marque) + 6
+    page.ligne(M + demi + 30, y - 40, M + demi + 42, y - 40, TEXTE, 1.1)
+    ecrire(page, M + demi + 48, y - 37, "moyenne de la France", 8, "texte", GRIS)
+    page.rect(M + demi + 30, y - 26, 12, 8, remplissage=marque.couleur)
+    ecrire(page, M + demi + 48, y - 19, "la catégorie de votre bien", 8, "texte", GRIS)
+    ecrire(page, M, 786, f"Source : Insee, recensement de la population {ins['annee']}, résidences principales.",
+           7, "texte", GRIS)
+
+
+def page_acquereurs(page, analyse, marque, numero, ctx):
+    ins, ville = ctx["insee"], commune(analyse) or "la commune"
+    type_pl = "appartements" if ins["type"] == "appartement" else "maisons"
+    y = entete(page, marque, numero, "Acquéreurs", f"Qui vit dans les {type_pl} à {ville}")
+    if ins.get("revenu_median"):
+        texte = (f"Niveau de vie médian à {ville} : {euros(ins['revenu_median'])} par an et par personne"
+                 + (f" (France métropolitaine : {euros(ins['revenu_median_france'])})" if ins.get("revenu_median_france")
+                    else "") + ". La moitié des habitants vit avec plus, l'autre moitié avec moins.")
+        y = paragraphe(page, M, y, texte, L, 10.5, "texte", GRIS, 1.55) + 18
+    demi = (L - 30) / 2
+    ya = barres(page, M, y, demi, "Âge de la personne de référence", ins.get("ages"), marque)
+    yb = barres(page, M + demi + 30, y, demi, "Taille du ménage", ins.get("tailles"), marque)
+    y = max(ya, yb) + 18
+    ya = barres(page, M, y, demi, "Catégorie socioprofessionnelle", ins.get("csp"), marque)
+    yb = barres(page, M + demi + 30, y, demi, "Statut d'occupation", ins.get("statuts"), marque)
+    src = f"Source : Insee, recensement de la population {ins['annee']} (ménages occupant un {type_pl[:-1]} en résidence principale)"
+    if ins.get("revenu_median"):
+        src += f" ; Insee-DGFiP-Cnaf-Cnav-CCMSA, Filosofi {ins.get('annee_revenus') or ''}".rstrip()
+    paragraphe(page, M, 778, src + ".", L, 7, "texte", GRIS, 1.4)
+
+
+def page_estimation(page, analyse, infos, marque, numero):
+    est, bien_a = infos.get("estimation") or {}, analyse.get("bien") or {}
+    e = analyse.get("estimation") or {}
+    basse = lire_montant(est["basse"]) if est.get("basse") else e.get("fourchette_basse")
+    haute = lire_montant(est["haute"]) if est.get("haute") else e.get("fourchette_haute")
+    y = entete(page, marque, numero, "Votre estimation", "Fourchette")
+    surf = bien_a.get("surface")
+    y += 40
+    for i, (lib, v) in enumerate((("Estimation basse", basse), ("Estimation haute", haute))):
+        xc = M + L / 4 + i * L / 2
+        centre(page, xc, y, lib.upper(), 8.5, "moyen", GRIS)
+        centre(page, xc, y + 38, euros(v), 32, "titre_fort", marque.couleur)
+        if surf:
+            centre(page, xc, y + 58, f"soit {euros_m2(round(v / surf / 10) * 10)}", 11, "moyen", TEXTE)
+    yl = y + 82
+    page.ligne(M, yl, D, yl, FILET_FONCE, 0.8)
+    page.ligne(M + L / 4, yl, M + 3 * L / 4, yl, marque.couleur, 2.4)
+    for xc in (M + L / 4, M + 3 * L / 4):
+        page.cercle(xc, yl, 6, marque.couleur)
+    y = yl + 50
+    etiquette(page, M, y, "Sur quoi elle repose", marque.couleur)
+    y += 20
+    q, ref = quartier(analyse), analyse.get("reference_commune") or {}
+    faits = []
+    if q:
+        faits.append(f"{q['nombre']} ventes de {type_au_pluriel(analyse)} comparables à moins de "
+                     f"{nombre(q['rayon_m'])}{NBSP}m ces 12 derniers mois : {euros_m2(q['prix_m2_median'])} au milieu.")
+    if ref.get("prix_m2_median"):
+        faits.append(f"Dans toute la commune, sur les 12 derniers mois connus : {euros_m2(ref['prix_m2_median'])} au milieu "
+                     f"({nombre(ref['ventes'])} ventes).")
+    faits += [f"Point fort : {a}" for a in (infos.get("bien") or {}).get("atouts") or []]
+    faits += [f"À prendre en compte : {p_}" for p_ in (infos.get("bien") or {}).get("points") or []]
+    y = liste(page, M, y - 18, "", faits, L, marque)
+    paragraphe(page, M, 760, "Cet avis de valeur ne constitue pas une expertise immobilière. Il repose sur les ventes "
+               "signées publiées par l'État et sur les informations connues à ce jour ; il est donné sous réserve des "
+               "diagnostics (surface Carrez, DPE).", L, 7.5, "texte", GRIS, 1.5)
+
+
+def page_contact(page, analyse, infos, marque):
+    agent = infos["agent"]
+    page.rect(0, 0, A4_L, 470, remplissage=marque.couleur)
+    if marque.photo:
+        page.cercle(A4_L / 2, 330, 56, (1, 1, 1))
+        page.image_ronde(marque.photo[0], A4_L / 2, 330, 53)
+    else:
+        centre(page, A4_L / 2, 300, une_ligne(agent["agence"], L, 34, "titre_fort"), 34, "titre_fort", (1, 1, 1))
+        centre(page, A4_L / 2, 330, une_ligne(agent["nom"], L, 12, "moyen"), 12, "moyen", (1, 1, 1))
+    centre(page, A4_L / 2, 540, "Contact", 26, "titre_fort", TEXTE)
+    page.rect(A4_L / 2 - 14, 556, 28, 3, remplissage=marque.couleur)
+    y = 600
+    if marque.logo:
+        _, (pw, ph) = marque.logo
+        h_ = 40
+        w_ = min(160, h_ * pw / ph)
+        h_ = w_ * ph / pw
+        page.image_jpeg(marque.logo[0], A4_L / 2 - w_ / 2, y, w_, h_)
+        y += h_ + 26
+    for t, taille, style, couleur in ((agent["nom"], 13, "fort", TEXTE), (agent["agence"], 10.5, "texte", TEXTE),
+                                      (agent["telephone"], 10.5, "texte", TEXTE), (agent.get("email"), 10, "texte", GRIS),
+                                      (agent.get("adresse_agence"), 10, "texte", GRIS), (agent.get("site"), 10, "texte", GRIS)):
+        if t:
+            centre(page, A4_L / 2, y, une_ligne(t, L, taille, style), taille, style, couleur)
+            y += taille + 8
+
+
+
 # --------------------------------------------------------------------------- assemblage
 
-def composer(analyse, infos):
-    """Le dossier en mémoire : (Pdf, avertissements). La photo du bien n'est jamais utilisée."""
+def charger_contexte(analyse, infos):
+    """Plans, points d'intérêt et chiffres de l'INSEE (internet) ; ce qui ne répond pas est laissé de côté."""
+    import contexte as ctxm
+    bien = analyse.get("bien") or {}
+    lat, lon = bien.get("lat"), bien.get("lon")
+    ctx = {}
+    if lat is not None and lon is not None:
+        ctx["plan_couverture"] = ctxm.plan(lat, lon, 1100, 1100 * 390 / (A4_L / 2), 900)
+        ctx["plan_bien"] = ctxm.plan(lat, lon, 650, 650 * 250 / L, 1500)
+        ctx["poi"] = ctxm.points_interet(lat, lon)
+        if ctx["poi"]:
+            pts = [p_ for l_ in ctx["poi"].values() for p_ in l_]
+            dx = max([abs(ctxm.c.distance_m(lat, lon, lat, p_["lon"])) for p_ in pts] + [300])
+            dy = max([abs(ctxm.c.distance_m(lat, lon, p_["lat"], lon)) for p_ in pts] + [300])
+            larg = max(2 * dx, 2 * dy * L / 300) * 1.18
+            ctx["plan_quartier"] = ctxm.plan(lat, lon, larg, larg * 300 / L, 1500)
+        q = quartier(analyse)
+        ventes = sorted((v for v in (q["ventes"] if q else []) if not v.get("remarque")),
+                        key=lambda v: (v["distance_m"], v["date"]))[:RESUME]
+        pts = [v for v in ventes if v.get("lat") is not None]
+        if pts:
+            dx = max(abs(ctxm.c.distance_m(lat, lon, lat, v["lon"])) for v in pts)
+            dy = max(abs(ctxm.c.distance_m(lat, lon, v["lat"], lon)) for v in pts)
+            larg = max(2 * dx, 2 * dy * L / 205, 500) * 1.2
+            ctx["plan_ventes"] = ctxm.plan(lat, lon, larg, larg * 205 / L, 1500)
+    if bien.get("code_commune"):
+        try:
+            ctx["insee"] = ctxm.insee(bien["code_commune"], bien.get("type") or "appartement")
+        except Exception:  # une réponse inattendue de l'INSEE ne doit jamais bloquer le dossier
+            ctx["insee"] = None
+    return ctx
+
+
+def composer(analyse, infos, ctx=None):
+    """Le dossier en mémoire : (Pdf, avertissements). La photo du bien n'est jamais utilisée.
+
+    `ctx` (plans, points d'intérêt, INSEE) vient de charger_contexte() ; sans lui, les pages qui en dépendent
+    sont laissées de côté.
+    """
+    ctx = ctx or {}
     avertissements = []
     jour = infos.get("date") or date.today().isoformat()
     marque = Marque(infos["agent"], avertissements)
+    marque.vendeur = infos.get("vendeur")
     pdf = ps.Pdf()
-    page_couverture(pdf.nouvelle_page(), analyse, infos, jour, marque)
+    page_couverture(pdf.nouvelle_page(), analyse, infos, jour, marque, ctx)
     choix = infos.get("ventes_du_dossier") or infos.get("ventes_a_montrer")
     lignes = lignes_resume(analyse, choix, avertissements)
-    numero = 1
-    page_ventes(pdf.nouvelle_page(), analyse, infos, lignes, marque, numero)
-    if analyse.get("concurrence"):
+    numero = 0
+
+    def suivant():
+        nonlocal numero
         numero += 1
-        page_concurrence(pdf.nouvelle_page(), analyse, infos, jour, marque, numero)
-    page_marche(pdf.nouvelle_page(), analyse, infos, marque, numero + 1)
+        return numero
+
+    page_bien(pdf.nouvelle_page(), analyse, infos, marque, suivant(), ctx)
+    if ctx.get("poi"):
+        page_quartier(pdf.nouvelle_page(), analyse, marque, suivant(), ctx)
+    ins = ctx.get("insee")
+    if ins and ins.get("pieces"):
+        page_logement(pdf.nouvelle_page(), analyse, marque, suivant(), ctx)
+        page_acquereurs(pdf.nouvelle_page(), analyse, marque, suivant(), ctx)
+    page_marche(pdf.nouvelle_page(), analyse, infos, marque, suivant(), ctx)
+    page_ventes(pdf.nouvelle_page(), analyse, infos, lignes, marque, suivant(), ctx)
+    if analyse.get("concurrence"):
+        page_concurrence(pdf.nouvelle_page(), analyse, infos, jour, marque, suivant())
+    if (infos.get("estimation") or {}).get("afficher"):
+        page_estimation(pdf.nouvelle_page(), analyse, infos, marque, suivant())
     if quartier(analyse):
-        pages_liste(pdf, analyse, marque, numero + 2)
+        pages_liste(pdf, analyse, marque, suivant())
+    page_contact(pdf.nouvelle_page(), analyse, infos, marque)
     pieds_de_page(pdf, marque)
     return pdf, avertissements
 
 
-def fabriquer_dossier(analyse, infos, sortie):
-    pdf, avertissements = composer(analyse, infos)
+def fabriquer_dossier(analyse, infos, sortie, ctx=None):
+    pdf, avertissements = composer(analyse, infos, ctx)
     pdf.enregistrer(sortie)
     return avertissements
 
@@ -856,6 +1263,8 @@ def main(argv=None):
     p.add_argument("--infos", required=True, help="fichier JSON : coordonnées de l'agent, bien, en_vente")
     p.add_argument("--sortie", required=True, help="chemin du PDF à écrire")
     p.add_argument("--liste", help="écrit aussi toutes les ventes du quartier dans ce fichier CSV (pour Excel)")
+    p.add_argument("--sans-internet", action="store_true",
+                   help="ne va chercher ni plans, ni points d'intérêt, ni chiffres de l'INSEE")
     args = p.parse_args(argv)
     try:
         with open(args.analyse, encoding="utf-8") as fh:
@@ -872,7 +1281,11 @@ def main(argv=None):
     if not (analyse.get("comparables") or {}).get("nombre"):
         print("Aucune vente comparable : pas de dossier à fabriquer.", file=sys.stderr)
         return 2
-    pdf, avertissements = composer(analyse, infos)
+    ctx = {} if args.sans_internet else charger_contexte(analyse, infos)
+    pdf, avertissements = composer(analyse, infos, ctx)
+    for cle, quoi in (("plan_bien", "les plans"), ("poi", "les points d'intérêt"), ("insee", "les chiffres de l'INSEE")):
+        if not args.sans_internet and (analyse.get("bien") or {}).get("lat") is not None and not ctx.get(cle):
+            avertissements.append(f"Pas de réponse pour {quoi} : pages correspondantes laissées de côté.")
     pdf.enregistrer(args.sortie)
     print(f"Dossier enregistré : {args.sortie} ({len(pdf.pages)} pages)")
     if args.liste:

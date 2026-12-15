@@ -301,6 +301,39 @@ class Page:
         self.ops.append(b"q " + b" ".join(_n(v) for v in (l, 0, 0, h, x, self.hauteur - y - h)) + b" cm /" + nom + b" Do Q")
         return True
 
+    def _chemin_cercle(self, x, y, r):
+        k, cy = 0.5523 * r, self.hauteur - y
+        p = lambda *v: b" ".join(_n(a) for a in v)
+        return (p(x + r, cy) + b" m " + p(x + r, cy + k, x + k, cy + r, x, cy + r) + b" c "
+                + p(x - k, cy + r, x - r, cy + k, x - r, cy) + b" c "
+                + p(x - r, cy - k, x - k, cy - r, x, cy - r) + b" c "
+                + p(x + k, cy - r, x + r, cy - k, x + r, cy) + b" c")
+
+    def image_ronde(self, chemin, x, y, r):
+        """Photo JPEG découpée en disque de centre (x, y) et de rayon r, cadrée pour remplir le disque."""
+        try:
+            with open(chemin, "rb") as fh:
+                infos = _taille_jpeg(fh.read())
+        except OSError:
+            return False
+        if not infos:
+            return False
+        lp, hp = infos[0], infos[1]
+        echelle = 2 * r / min(lp, hp)
+        l, h = lp * echelle, hp * echelle
+        self.ops.append(b"q " + self._chemin_cercle(x, y, r) + b" W n")
+        ok = self.image_jpeg(chemin, x - l / 2, y - h / 2, l, h)
+        self.ops.append(b"Q")
+        return ok
+
+    def polygone(self, points, remplissage=(0, 0, 0)):
+        """Polygone plein ; points : [(x, y), …]."""
+        if len(points) < 3:
+            return
+        ops = [_n(points[0][0]) + b" " + _n(self.hauteur - points[0][1]) + b" m"]
+        ops += [_n(px) + b" " + _n(self.hauteur - py) + b" l" for px, py in points[1:]]
+        self.ops.append(b"q " + _rgb(remplissage) + b" rg " + b" ".join(ops) + b" h f Q")
+
 
 class Pdf:
     def __init__(self):

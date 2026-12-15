@@ -78,3 +78,9 @@ Si l'environnement les bloque, l'agent peut aussi télécharger lui-même les fi
 `https://files.data.gouv.fr/geo-dvf/latest/csv/ANNÉE/communes/DÉPARTEMENT/CODE_INSEE.csv`
 
 Exemple pour Lyon 2e, 2025 : `https://files.data.gouv.fr/geo-dvf/latest/csv/2025/communes/69/69382.csv`. Paris, Lyon et Marseille ont un code par arrondissement (75101 à 75120, 69381 à 69389, 13201 à 13216).
+
+## Les autres sources de l'avis de valeur
+
+- **Plans** : Plan IGN de la Géoplateforme (`data.geopf.fr`, service WMS), libre de droits, mention « Plan IGN ».
+- **Lieux autour du bien** : OpenStreetMap (`overpass-api.de`, secours `overpass.kumi.systems`), licence ODbL, mention « © les contributeurs d'OpenStreetMap ». Distances à vol d'oiseau, 800 m au plus. Ce service est souvent saturé : le programme réessaie, puis laisse la page de côté.
+- **Logement et habitants** : INSEE, API Melodi (`api.insee.fr/melodi`, sans clé), recensement 2023 (résidences principales du type du bien) et Filosofi 2023 (niveau de vie médian). Licence ouverte Etalab, mention « Source : Insee ». Les revenus par tranche ne sont pas publiés commune par commune : seul le niveau de vie médian est donné. Paris, Lyon et Marseille sont lus par arrondissement.
