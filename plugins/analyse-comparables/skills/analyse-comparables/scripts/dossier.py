@@ -754,6 +754,11 @@ def page_concurrence(page, analyse, infos, jour, marque, numero):
                        L, 10, "moyen", TEXTE) + 6
 
     annonces = cc.get("annonces") or []
+    tableau_max = 16
+    if len(annonces) > tableau_max and surface_bien:
+        # les plus ressemblantes en surface, puis rangées par prix au m² (sinon on ne verrait que les moins chères)
+        annonces = sorted(sorted(annonces, key=lambda a: abs(a["surface"] - surface_bien))[:tableau_max],
+                          key=lambda a: a["prix_m2"])
     surlignees = {i for i, a in enumerate(annonces) if a.get("baisse") or (a.get("jours_en_ligne") or 0) > 91}
     # Leboncoin n'affiche pas la date de mise en ligne dans ses résultats : on montre alors l'étage.
     avec_dates = any(a.get("jours_en_ligne") is not None for a in annonces)
@@ -764,7 +769,7 @@ def page_concurrence(page, analyse, infos, jour, marque, numero):
                euros_m2(a["prix_m2"]),
                depuis(a.get("jours_en_ligne")) if avec_dates else (a.get("etage") or "–").replace("RDC", "rdc"),
                "oui" if a.get("baisse") else "–"]
-              for a in annonces[:16]]
+              for a in annonces[:tableau_max]]
     y = tableau(page, y, colonnes, lignes, marque, surlignees)
     faits = []
     if cc.get("en_ligne_plus_de_3_mois"):
@@ -773,8 +778,15 @@ def page_concurrence(page, analyse, infos, jour, marque, numero):
         faits.append(f"{cc['avec_baisse']} avec une baisse de prix")
     if faits:
         y = paragraphe(page, M, y + 2, "En couleur : " + " et ".join(faits) + ".", L, 9.5, "moyen", TEXTE)
-    source = "sur Leboncoin" if cc.get("page") else "sur les portails immobiliers"
-    ecrire(page, M, y + 4, f"Relevé {source} le {date_longue(jour)}.", 7.5, "texte", GRIS)
+    pa = cc.get("page") or {}
+    source = "sur Leboncoin" if pa else "sur les portails immobiliers"
+    note = f"Relevé {source} le {date_longue(jour)}"
+    if pa.get("lues"):
+        note += f" : {pa['lues']} annonces lues" + (f" sur {nombre(pa['annonces_sur_le_site'])} pour cette recherche"
+                                                    if pa.get("annonces_sur_le_site") else "")
+    if len(cc.get("annonces") or []) > tableau_max:
+        note += f". Le tableau montre les {tableau_max} plus proches en surface ; les chiffres portent sur toutes"
+    paragraphe(page, M, y + 4, note + ".", L, 7.5, "texte", GRIS, 1.5)
 
 
 def page_marche(page, analyse, infos, marque, numero, ctx=None):
