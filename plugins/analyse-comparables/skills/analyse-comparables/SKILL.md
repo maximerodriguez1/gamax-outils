@@ -5,7 +5,7 @@ description: "À utiliser dès qu'un agent immobilier parle d'estimation, de ren
 
 # Analyse des comparables
 
-*Gamax Academy, version 6.2. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre lui-même la recherche Leboncoin dans le navigateur ; si Leboncoin bloque, l'agent copie-colle la page.*
+*Gamax Academy, version 6.2.1. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre lui-même la recherche Leboncoin dans le navigateur ; si Leboncoin bloque, l'agent copie-colle la page.*
 
 Ce skill prépare le **rendez-vous d'estimation** d'un agent immobilier. L'agent arrive chez le vendeur avec les ventes vraiment signées autour de chez lui et la concurrence que verront ses acheteurs, et il pose sur la table un **avis de valeur imprimé** à son nom : le bien, le quartier, la ville, les ventes signées, la concurrence. Le prix, c'est lui qui l'annonce, de vive voix, au bon moment, sauf s'il veut la fourchette imprimée. Le skill sert aussi à vérifier un prix avant de signer un mandat.
 
@@ -98,7 +98,7 @@ python3 DOSSIER/scripts/comparables.py --adresse "8 rue Sainte-Catherine 33000 B
 **Toujours avant de fabriquer l'avis de valeur**, pour qu'il sorte du premier coup avec la page concurrence. Tu essaies d'abord de regarder toi-même ; si ça ne marche pas, tu donnes tout de suite la solution à l'agent.
 
 **1. Tu regardes toi-même**, si tu as un navigateur :
-- **Prends en priorité le Chrome de l'agent** (outils « Claude dans Chrome ») : c'est son navigateur habituel, Leboncoin le laisse passer plus facilement. Sinon, le navigateur de l'application.
+- **Prends en priorité le Chrome de l'agent** : les outils dont le nom contient `claude-in-chrome` (ouvrir la page avec `navigate`, lire son texte avec `get_page_text`). C'est son navigateur habituel, Leboncoin le laisse passer plus facilement. Sinon, le navigateur de l'application. **N'utilise jamais un navigateur sans écran** (outils de test, `curl`, navigateurs automatiques lancés en ligne de commande) : Leboncoin les bloque toujours.
 - Dis-le en une ligne : « Je regarde les annonces en vente autour de votre bien sur Leboncoin. »
 - Ouvre le lien « Recherche Leboncoin réglée sur le bien » donné par le programme, sans changer les filtres, attends quelques secondes, puis récupère **le texte de la page**.
 - **Si Leboncoin affiche une vérification à faire** (puzzle, case « je ne suis pas un robot ») : montre la fenêtre à l'agent et demande-lui de la faire lui-même, puis réessaie une fois. **Ne tente jamais de passer une vérification, ne crée pas de compte, ne te connecte pas.**
