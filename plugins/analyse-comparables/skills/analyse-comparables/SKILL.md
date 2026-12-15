@@ -5,7 +5,7 @@ description: "À utiliser dès qu'un agent immobilier parle d'estimation, de ren
 
 # Analyse des comparables
 
-*Gamax Academy, version 6. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre la recherche Leboncoin dans le navigateur s'il en a un ; sinon l'agent copie-colle la page.*
+*Gamax Academy, version 6.2. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre lui-même la recherche Leboncoin dans le navigateur ; si Leboncoin bloque, l'agent copie-colle la page.*
 
 Ce skill prépare le **rendez-vous d'estimation** d'un agent immobilier. L'agent arrive chez le vendeur avec les ventes vraiment signées autour de chez lui et la concurrence que verront ses acheteurs, et il pose sur la table un **avis de valeur imprimé** à son nom : le bien, le quartier, la ville, les ventes signées, la concurrence. Le prix, c'est lui qui l'annonce, de vive voix, au bon moment, sauf s'il veut la fourchette imprimée. Le skill sert aussi à vérifier un prix avant de signer un mandat.
 
@@ -95,18 +95,25 @@ python3 DOSSIER/scripts/comparables.py --adresse "8 rue Sainte-Catherine 33000 B
 
 ## Étape 3 bis : la concurrence sur Leboncoin
 
-**Si tu as un navigateur à ta disposition** (Claude dans Chrome, ou le navigateur de l'application) :
-1. Dis-le à l'agent en une ligne : « Je regarde les annonces en vente autour de votre bien sur Leboncoin. »
-2. Ouvre le lien « Recherche Leboncoin réglée sur le bien » donné par le programme. Ne change pas les filtres.
-3. **Si Leboncoin affiche une vérification** (« vous êtes un robot ? », puzzle, case à cocher) ou demande de se connecter : arrête-toi et demande à l'agent de la faire lui-même dans la fenêtre, puis continue. **Ne tente jamais de passer une vérification, ne crée pas de compte, ne te connecte pas.** Si la page reste bloquée, passe au copier-coller ci-dessous.
-4. Récupère **le texte de la page** et enregistre-le tel quel dans `annonces-page1.txt`, sans le résumer ni le corriger : le programme a besoin des lignes « Prix: … € » et « Appartement · 3 pièces · 65m² ». Une seule page suffit en général ; s'il reste moins de 8 annonces gardées, lis aussi la page 2 (`annonces-page2.txt`). Jamais plus de 2 pages.
-5. Relance l'analyse avec `--page-annonces annonces-page1.txt` (et la page 2), puis fais le dossier.
+**Toujours avant de fabriquer l'avis de valeur**, pour qu'il sorte du premier coup avec la page concurrence. Tu essaies d'abord de regarder toi-même ; si ça ne marche pas, tu donnes tout de suite la solution à l'agent.
 
-**Sans navigateur, ou si Leboncoin bloque**, termine ta réponse par une seule ligne, sans insister :
+**1. Tu regardes toi-même**, si tu as un navigateur :
+- **Prends en priorité le Chrome de l'agent** (outils « Claude dans Chrome ») : c'est son navigateur habituel, Leboncoin le laisse passer plus facilement. Sinon, le navigateur de l'application.
+- Dis-le en une ligne : « Je regarde les annonces en vente autour de votre bien sur Leboncoin. »
+- Ouvre le lien « Recherche Leboncoin réglée sur le bien » donné par le programme, sans changer les filtres, attends quelques secondes, puis récupère **le texte de la page**.
+- **Si Leboncoin affiche une vérification à faire** (puzzle, case « je ne suis pas un robot ») : montre la fenêtre à l'agent et demande-lui de la faire lui-même, puis réessaie une fois. **Ne tente jamais de passer une vérification, ne crée pas de compte, ne te connecte pas.**
+- **C'est bloqué** si la page répond 403, affiche « DataDome », « Device Check », « accès refusé », reste blanche, ou si son texte n'a aucune ligne « Prix: … € ». Ne réessaie pas en boucle : passe au point 2.
+- **Si ça marche** : enregistre le texte tel quel dans `annonces-page1.txt`, sans le résumer ni le corriger (le programme a besoin des lignes « Prix: … € » et « Appartement · 3 pièces · 65m² »). S'il reste moins de 8 annonces gardées, lis aussi la page 2 (`annonces-page2.txt`). Jamais plus de 2 pages. Relance l'analyse avec `--page-annonces`, puis fais l'avis.
 
-> Pour ajouter les biens en vente en face du vôtre : ouvrez ce lien [lien], faites Cmd+A puis Cmd+C (Ctrl sur Windows) et collez-moi la page.
+**2. Si tu n'as pas de navigateur ou si Leboncoin bloque**, donne tout de suite la solution, **avant de fabriquer l'avis**, dans un message court qui commence par l'essentiel des ventes signées (3 lignes) puis :
 
-Quand l'agent colle la page, enregistre-la telle quelle dans `annonces-page1.txt` et relance avec `--page-annonces`.
+> Leboncoin ne me laisse pas lire la page moi-même. Pour ajouter les biens en vente en face du vôtre (10 secondes) :
+> 1. Ouvrez ce lien : [lien]
+> 2. Faites Cmd+A puis Cmd+C (Ctrl+A puis Ctrl+C sur Windows)
+> 3. Collez-moi la page ici.
+> Si vous préférez, répondez « sans » et je fais l'avis tout de suite, sans la concurrence.
+
+N'emploie pas de mot technique (DataDome, 403, robot) avec l'agent. Quand il colle la page, enregistre-la telle quelle dans `annonces-page1.txt`, relance avec `--page-annonces`, puis fais l'avis et donne la réponse complète (étape 5). S'il répond « sans », fais l'avis sans concurrence.
 
 Le programme garde l'ancien du même type et de surface proche, et écarte le neuf, les autres types et les doublons ; le résultat dit combien il en a lu, gardé et écarté. Leboncoin n'affiche pas depuis quand une annonce est en ligne : ne l'invente pas. Les **baisses de prix**, elles, sont indiquées : ce sont les biens qui ne partent pas. La comparaison se fait **par quartier** (Leboncoin ne donne pas la rue) : dis « dans le quartier », jamais « à 200 m ».
 
@@ -170,7 +177,7 @@ Court, et dans l'ordre ci-dessous. **Si l'agent a demandé une chose précise** 
    - « J'ai acheté plus cher, j'ai fait des travaux » : les acheteurs comparent avec ce qui se vend autour, pas avec le prix d'achat.
    Avant de donner un argument, vérifie qu'il ne se retourne pas contre l'agent : compare toujours au m² quand les surfaces diffèrent (« elles sont plus petites » pousse le vendeur à demander plus, puisque son bien est plus grand).
 6. **Le dossier à imprimer** (étape 6), puis sa fiche à recopier si c'est le premier dossier de la conversation.
-7. **Si tu n'as pas pu lire les annonces**, termine par la ligne du copier-coller (étape 3 bis), et rien de plus.
+7. **Si l'agent a répondu « sans » aux annonces**, rappelle en une ligne qu'il peut coller la page Leboncoin plus tard pour ajouter la concurrence.
 
 ### Pour une vérification
 Réponds d'abord oui ou non, en une phrase, avec l'écart. Ensuite, l'essentiel, les ventes qui le montrent, le dossier, et la ligne du copier-coller si les annonces manquent.
