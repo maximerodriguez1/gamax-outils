@@ -864,9 +864,14 @@ def page_marche(page, analyse, infos, marque, numero, ctx=None):
         y += 30
         page.ligne(M, y, D, y, FILET, 0.8)
         etiquette(page, M, y + 24, "Combien de ventes à chaque prix", marque.couleur)
-        paragraphe(page, M, y + 42, f"Les {len(valeurs)} ventes {'du quartier' if q else 'retenues'}, rangées par tranche de "
-                   f"prix au m². La colonne foncée contient le prix du milieu ({euros_m2(c_['prix_m2_median'])}).",
-                   L, 9, "texte", GRIS, 1.45)
+        if q:
+            qui = (f"Les {len(valeurs)} ventes d'{type_au_pluriel(analyse)} de {q['surface_min']} à {q['surface_max']}{NBSP}m² "
+                   f"signées à moins de {nombre(q['rayon_m'])}{NBSP}m de votre bien {periode_exacte(q)}")
+        else:
+            du, au = periode_ventes(analyse)
+            qui = f"Les {len(valeurs)} ventes retenues" + (f", signées entre le {date_longue(du)} et le {date_longue(au)}" if du else "")
+        paragraphe(page, M, y + 42, f"{qui}, rangées par tranche de prix au m². La colonne foncée contient le prix du milieu "
+                   f"({euros_m2(c_['prix_m2_median'])}).", L, 9, "texte", GRIS, 1.45)
         histogramme(page, M, y + 72, L, 150, valeurs, c_["prix_m2_median"], marque)
 
 

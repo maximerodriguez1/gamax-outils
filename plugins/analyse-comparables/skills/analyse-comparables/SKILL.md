@@ -5,7 +5,7 @@ description: "À utiliser dès qu'un agent immobilier parle d'estimation, de ren
 
 # Analyse des comparables
 
-*Gamax Academy, version 6.4. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre lui-même la recherche Leboncoin dans le navigateur ; si Leboncoin bloque, l'agent copie-colle la page.*
+*Gamax Academy, version 6.4.1. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre lui-même la recherche Leboncoin dans le navigateur ; si Leboncoin bloque, l'agent copie-colle la page.*
 
 Ce skill prépare le **rendez-vous d'estimation** d'un agent immobilier. L'agent arrive chez le vendeur avec les ventes vraiment signées autour de chez lui et la concurrence que verront ses acheteurs, et il pose sur la table un **avis de valeur imprimé** à son nom : le bien, le quartier, la ville, les ventes signées, la concurrence. Le prix, c'est lui qui l'annonce, de vive voix, au bon moment, sauf s'il veut la fourchette imprimée. Le skill sert aussi à vérifier un prix avant de signer un mandat.
 
