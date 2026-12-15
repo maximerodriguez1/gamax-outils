@@ -466,9 +466,18 @@ D = A4_L - M           # bord droit
 L = D - M              # largeur utile
 
 
+# Le titre du document : « Avis de valeur » (outil 1) ou « Point sur la vente » (outil 2, bien déjà en vente).
+TITRES_DOCUMENT = {"avis": ("Avis", "de valeur"), "vente": ("Point sur", "la vente")}
+
+
+def titre_document(infos):
+    return TITRES_DOCUMENT.get((infos or {}).get("document"), TITRES_DOCUMENT["avis"])
+
+
 def entete(page, marque, numero, rubrique, titre):
     if marque.vendeur:
-        a_droite(page, D, 46, une_ligne(f"Avis de valeur · {marque.vendeur}", L, 7.5), 7.5, "texte", GRIS)
+        nom_doc = " ".join(getattr(marque, "document", TITRES_DOCUMENT["avis"]))
+        a_droite(page, D, 46, une_ligne(f"{nom_doc} · {marque.vendeur}", L, 7.5), 7.5, "texte", GRIS)
     etiquette(page, M, 78, f"{numero:02d} · {rubrique}", marque.couleur)
     return paragraphe(page, M, 116, titre, L, 33, "titre", TEXTE, 1.05) + 8
 
@@ -613,8 +622,9 @@ def page_couverture(page, analyse, infos, jour, marque, ctx=None):
     lb = mesure(bandeau, 9.5, "moyen") + 24
     page.rect(m, 122, lb, 24, remplissage=TEXTE)
     ecrire(page, m + 12, 138, bandeau, 9.5, "moyen", (1, 1, 1))
-    ecrire(page, m, 222, "Avis", 64, "titre_fort", TEXTE)
-    ecrire(page, m, 286, "de valeur", 64, "titre_fort", TEXTE)
+    ligne1, ligne2 = titre_document(infos)
+    ecrire(page, m, 222, ligne1, 64, "titre_fort", TEXTE)
+    ecrire(page, m, 286, ligne2, 64, "titre_fort", TEXTE)
 
     # carte de l'agent
     cx, cy, cl, ch = 318, 168, A4_L - m - 318, 124
@@ -1565,6 +1575,7 @@ def composer(analyse, infos, ctx=None):
     jour = infos.get("date") or date.today().isoformat()
     marque = Marque(infos["agent"], avertissements)
     marque.vendeur = infos.get("vendeur")
+    marque.document = titre_document(infos)
     pdf = ps.Pdf()
     page_couverture(pdf.nouvelle_page(), analyse, infos, jour, marque, ctx)
     choix = infos.get("ventes_du_dossier") or infos.get("ventes_a_montrer")

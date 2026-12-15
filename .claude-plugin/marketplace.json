@@ -10,8 +10,14 @@
     {
       "name": "analyse-comparables",
       "source": "./plugins/analyse-comparables",
-      "version": "6.4.2",
+      "version": "6.4.3",
       "description": "Pour les agents immobiliers : prépare le rendez-vous d'estimation avec les ventes signées autour du bien (DVF jusqu'au dernier semestre publié), la concurrence sur Leboncoin et un avis de valeur PDF à leur nom (plans, quartier, INSEE, DPE)."
+    },
+    {
+      "name": "bien-qui-ne-se-vend-pas",
+      "source": "./plugins/bien-qui-ne-se-vend-pas",
+      "version": "2.0.0",
+      "description": "Pour les agents immobiliers : comprend pourquoi un bien en vente ne part pas (prix face aux ventes signées et à la concurrence Leboncoin, annonce, photos), réécrit l'annonce, prépare le SMS et le rendez-vous avec le vendeur, et un dossier « Point sur la vente » à leur nom."
     }
   ]
 }
