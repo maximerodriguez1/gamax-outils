@@ -10,7 +10,7 @@
     {
       "name": "analyse-comparables",
       "source": "./plugins/analyse-comparables",
-      "version": "6.2.1",
+      "version": "6.2.2",
       "description": "Pour les agents immobiliers : prépare le rendez-vous d'estimation avec les ventes signées autour du bien (DVF jusqu'au dernier semestre publié), la concurrence sur Leboncoin et un avis de valeur PDF à leur nom (plans, quartier, INSEE, DPE)."
     }
   ]

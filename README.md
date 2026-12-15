@@ -26,7 +26,11 @@ Claude ne devine rien : chaque chiffre vient d'une vente signée ou d'une annonc
 
 4. Écrivez : « Prépare mon rendez-vous d'estimation ». Claude vous demande votre fiche (nom, agence, téléphone, logo, couleur), puis le bien.
 
-Pour que Claude puisse regarder les annonces Leboncoin lui-même, installez l'extension **Claude dans Chrome**. Sans elle, Claude vous donne un lien : vous ouvrez la page, vous la copiez et vous la collez.
+Pour que Claude puisse regarder les annonces Leboncoin lui-même :
+1. Installez l'extension **Claude dans Chrome** et connectez-vous avec votre compte Claude.
+2. Ouvrez leboncoin.fr dans Chrome, cliquez sur l'icône en forme de **pièce de puzzle** en haut à droite, puis sur **Claude**, et choisissez **« Sur www.leboncoin.fr »**.
+
+Sans l'extension, ou si Leboncoin bloque, Claude vous donne un lien : vous ouvrez la page, vous la copiez (Cmd+A puis Cmd+C) et vous la collez.
 
 ---
 
