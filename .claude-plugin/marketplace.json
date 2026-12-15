@@ -1,0 +1,17 @@
+{
+  "name": "gamax-academy",
+  "owner": {
+    "name": "Gamax Academy"
+  },
+  "metadata": {
+    "description": "La boîte à outils Gamax Academy pour les agents immobiliers."
+  },
+  "plugins": [
+    {
+      "name": "analyse-comparables",
+      "source": "./plugins/analyse-comparables",
+      "version": "5.0.0",
+      "description": "Pour les agents immobiliers : prépare le rendez-vous d'estimation avec les ventes signées autour du bien (DVF jusqu'au dernier semestre publié), la concurrence sur Leboncoin et un dossier PDF à leur nom."
+    }
+  ]
+}
