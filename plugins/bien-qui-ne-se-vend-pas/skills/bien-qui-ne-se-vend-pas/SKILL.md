@@ -5,7 +5,7 @@ description: "À utiliser dès qu'un agent immobilier a un bien en vente qui ne 
 
 # Vendez enfin les biens qui ne se vendent pas
 
-*Gamax Academy, version 2.1. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). L'annonce de l'agent et les annonces en face, Claude les lit lui-même dans le Chrome de l'agent ; si Leboncoin bloque, l'agent copie-colle la page.*
+*Gamax Academy, version 2.1.1. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). L'annonce de l'agent et les annonces en face, Claude les lit lui-même dans le Chrome de l'agent ; si Leboncoin bloque, l'agent copie-colle la page.*
 
 Un agent a un bien en vente depuis des semaines, des visites, pas d'offre. Ce skill lui dit **ce qui bloque** : le prix face aux ventes vraiment signées autour et aux biens en vente en face, l'annonce, les photos. Il **réécrit l'annonce**, propose l'ordre des photos et celles à refaire, et prépare **le message et le rendez-vous** pour faire accepter le bon prix au vendeur, avec un **dossier imprimé**, « Point sur la vente », qui ne montre que des faits, et un **rapport complet** pour l'agent seul.
 
@@ -154,12 +154,12 @@ Dans cet ordre, avec des titres courts. Écris toujours « net vendeur » ou « 
    - **L'annonce** : titre, texte, informations qui manquent, prix juste au-dessus d'un seuil de recherche. Des observations à vérifier.
    - **Les photos et les visites** : la première photo, la lumière, le nombre, l'ordre ; ce qui revient dans les retours des visiteurs et ce que ça suggère. **Si les photos sont de mauvaise qualité** (sombres, floues, de travers, prises au téléphone de trop près, pièces en désordre), dis-le franchement, en premier dans cette partie : c'est souvent la première raison pour laquelle une annonce n'attire pas.
    Sans annonce ni photos, dis-le en une phrase et demande-les pour aller plus loin.
-2. **Le prix à proposer**, si le prix bloque : dans la fourchette, sous un seuil de recherche (249 000 € plutôt que 252 000 €), en une seule baisse franche plutôt que plusieurs petites. Net vendeur et prix affiché. **Vérifie ce prix face aux ventes que tu montres** : si la plupart sont moins chères au m² que lui, ton prix est trop haut, ou tes ventes sont mal choisies.
+2. **Les repères pour choisir le prix**, si le prix bloque. **Ne choisis jamais le prix à la place de l'agent** : c'est lui qui le fixe avec son vendeur. Donne-lui seulement les repères : le prix du milieu des ventes signées et la fourchette (net vendeur et honoraires inclus), où le bien se place dedans, les seuils de recherche des acheteurs (250 000 €, 300 000 €…), et le conseil d'une seule baisse franche plutôt que plusieurs petites. Le prix qu'il choisira, il pourra le vérifier face aux ventes montrées : si la plupart sont moins chères au m² que lui, il reste trop haut.
 3. **Les ventes à montrer au vendeur** : 3 à 5, rue sans numéro, jamais « dans votre immeuble », et une ou deux annonces concurrentes parlantes (une déjà baissée, par exemple). Avant de donner un argument, vérifie qu'il ne se retourne pas contre l'agent : compare toujours au m² quand les surfaces diffèrent (« elles sont plus petites » pousse le vendeur à demander plus, puisque son bien est plus grand).
 4. **À préparer avant le rendez-vous** (3 lignes) : rappeler 3 ou 4 visiteurs (« Qu'est-ce qui vous a fait renoncer ? », « À quel prix auriez-vous fait une offre ? »), sortir les chiffres de l'annonce (vues, contacts), avoir l'avenant au mandat prêt.
 5. **Le SMS pour obtenir le rendez-vous** : au vous, sans reproche, appuyé sur un fait simple et sur les ventes signées, **sans annoncer le nouveau prix** (un chiffre envoyé par écrit se fait refuser sans discussion), avec une proposition de rendez-vous concrète. Par exemple :
    > Bonjour Madame Martin, votre appartement est en ligne depuis cinq mois et les visites ne débouchent pas sur une offre. J'ai regardé les ventes réellement signées dans votre quartier ces derniers mois : elles éclairent beaucoup ce qui bloque. Je voudrais vous les montrer et réfléchir avec vous à la suite. Seriez-vous disponible jeudi ou vendredi en fin de journée ?
-6. **La trame du rendez-vous** : les faits (durée, visites, ce qu'ont dit les visiteurs rappelés) ; les ventes signées et les biens en face, dossier sur la table ; ce que vivent les acheteurs (ils comparent tout, un bien trop cher fait vendre les autres) ; la nouvelle annonce et les nouvelles photos ; la décision. **Si c'est non**, une règle écrite et datée : « on garde votre prix trois semaines ; sans offre au [date], on passe à [prix] ». Compte trois semaines utiles, hors fêtes de fin d'année ou mois d'août.
+6. **La trame du rendez-vous** : les faits (durée, visites, ce qu'ont dit les visiteurs rappelés) ; les ventes signées et les biens en face, dossier sur la table ; ce que vivent les acheteurs (ils comparent tout, un bien trop cher fait vendre les autres) ; la nouvelle annonce et les nouvelles photos ; la décision. **Si c'est non**, une règle écrite et datée, avec une **date butoir que tu calcules** et le prix **laissé en blanc** pour l'agent : « On garde votre prix jusqu'au 25 janvier ; sans offre à cette date, on passe à …… € », suivi de « (le prix que vous aurez fixé ensemble pendant le rendez-vous) ». Compte trois semaines utiles, hors fêtes de fin d'année ou mois d'août. N'écris jamais de montant à la place des pointillés.
 7. **L'annonce réécrite** (étape 6).
 8. **Les photos** (étape 7).
 9. **Les deux documents** (étape 8) : le dossier à imprimer pour le vendeur et le rapport complet pour l'agent, puis sa fiche à recopier si c'est le premier dossier de la conversation.
@@ -233,7 +233,9 @@ python3 DOSSIER/scripts/dossier.py --analyse analyse.json --infos infos.json --s
 {"verdict": "Le prix bloque : 299 000 €, c'est 27 % au-dessus du prix du milieu des ventes signées autour.",
  "sections": [
   {"titre": "Le prix", "blocs": ["Un paragraphe.", {"puces": ["Rue de Chartres : 205 m², 210 000 € (1 020 €/m²), novembre 2024"]},
-                                {"sous_titre": "Le prix à proposer"}, "249 000 € honoraires inclus, en une seule baisse franche."]},
+                                {"sous_titre": "Les repères pour choisir votre prix"},
+                                {"puces": ["Prix du milieu des ventes signées : 236 000 € (1 090 €/m²)", "Seuil de recherche des acheteurs : 250 000 €"]},
+                                "Le prix, c'est vous qui le fixez avec votre vendeur : une seule baisse franche vaut mieux que plusieurs petites."]},
   {"titre": "Points positifs et points négatifs", "blocs": [{"plus": ["Terrain de 1 080 m²"], "moins": ["Cuisine à refaire"]}]},
   {"titre": "L'annonce", "blocs": ["Ce qui ne va pas.", {"citation": "Le titre et le texte réécrits"}]},
   {"titre": "Les photos", "blocs": [{"tableau": {"colonnes": ["Photo", "Verdict", "Ce qu'il faut faire"],
@@ -258,11 +260,12 @@ python3 DOSSIER/scripts/rapport.py --analyse analyse.json --infos infos.json --r
 - Inventer un atout, une mention obligatoire ou une information absente de l'annonce.
 - Créer, retoucher ou meubler une photo.
 - Annoncer le nouveau prix par écrit au vendeur.
+- Choisir le prix à la place de l'agent, dans la conversation comme dans le rapport : des repères, jamais « le prix à proposer : … € ». Dans la règle datée, le prix reste en pointillés.
 - Promettre un délai de vente ou un nombre d'offres.
 - Mettre un prix, une fourchette ou une valeur dans le dossier, ou le modifier à la main.
 - Montrer le numéro exact des biens vendus, ou dire « dans votre immeuble ».
 - Lire d'autres pages que l'annonce de l'agent et la recherche Leboncoin du programme, lire plus de 3 pages de recherche, ouvrir les annonces concurrentes une par une, ou passer une vérification anti-robot à la place de l'agent.
 - Recopier dans le dossier les photos, les textes des annonces concurrentes ou les noms des agences concurrentes.
-- Mettre la valeur, la fourchette ou le prix proposé ailleurs que dans le rapport de l'agent.
+- Mettre la valeur ou la fourchette ailleurs que dans le rapport de l'agent.
 - Conseiller de retirer la photo de l'agent, de l'équipe ou le logo de l'agence.
 - Élargir la recherche Leboncoin au-delà de 10 km, ou sans le dire.
