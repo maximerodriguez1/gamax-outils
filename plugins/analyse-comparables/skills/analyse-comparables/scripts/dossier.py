@@ -1650,6 +1650,23 @@ def page_retours(page, infos, marque, numero):
 
 
 MOIS_CREDIT = 25  # durée de crédit retenue (années) pour les exemples
+EMPRUNT_EXEMPLE = 200000  # avis de valeur sans fourchette : un exemple qui ne dit rien du prix du bien
+
+
+def base_du_credit(analyse, infos):
+    """(titre, montant emprunté, phrase) : sur le prix affiché, le milieu de la fourchette imprimée, ou un exemple."""
+    prix = (infos.get("en_vente") or {}).get("prix_affiche")
+    if prix:
+        return "Pour acheter votre bien au prix affiché", prix * 0.9, f"90 % du prix affiché ({euros(prix)})"
+    est, e = infos.get("estimation") or {}, analyse.get("estimation") or {}
+    if est.get("afficher"):
+        basse = lire_montant(est["basse"]) if est.get("basse") else e.get("fourchette_basse")
+        haute = lire_montant(est["haute"]) if est.get("haute") else e.get("fourchette_haute")
+        if basse and haute:
+            milieu = round((basse + haute) / 2 / 1000) * 1000
+            return ("Pour acheter votre bien au milieu de l'estimation", milieu * 0.9,
+                    f"90 % du milieu de l'estimation ({euros(milieu)})")
+    return f"Pour {euros(EMPRUNT_EXEMPLE)} empruntés", EMPRUNT_EXEMPLE, euros(EMPRUNT_EXEMPLE)
 
 
 def page_credit(page, analyse, infos, marque, numero, taux):
@@ -1682,13 +1699,13 @@ def page_credit(page, analyse, infos, marque, numero, taux):
     page.ligne(M, base, D, base, FILET_FONCE, 0.8)
     y = base + 40
 
-    prix = (infos.get("en_vente") or {}).get("prix_affiche") or (analyse.get("bien") or {}).get("prix_affiche")
-    if prix:
-        emprunt = prix * 0.9
+    titre_calcul, emprunt, base = base_du_credit(analyse, infos)
+    if emprunt:
+        prix = emprunt
         m_fin, m_deb = mensualite(emprunt, t_fin, MOIS_CREDIT), mensualite(emprunt, t_deb, MOIS_CREDIT)
         revenus = m_fin / 0.35
         page.ligne(M, y, D, y, FILET, 0.8)
-        etiquette(page, M, y + 24, "Pour acheter votre bien au prix affiché", marque.couleur)
+        etiquette(page, M, y + 24, titre_calcul, marque.couleur)
         y += 44
         cases = [(euros(round(m_fin / 10) * 10), f"par mois aujourd'hui, sur {MOIS_CREDIT} ans"),
                  (euros(round(revenus / 100) * 100), "de revenus par mois au moins pour le foyer")]
@@ -1703,7 +1720,7 @@ def page_credit(page, analyse, infos, marque, numero, taux):
             chiffre(page, x, y + 26, valeur, 21, marque.couleur if i == 0 else TEXTE)
             paragraphe(page, x, y + 44, legende, l - 22, 8.5, "texte", GRIS, 1.4)
         y += 72
-        y = paragraphe(page, M, y, f"Calcul pour un acheteur qui emprunte 90 % du prix affiché ({euros(prix)}), "
+        y = paragraphe(page, M, y, f"Calcul pour un acheteur qui emprunte {base}, "
                        f"sur {MOIS_CREDIT} ans, au taux moyen de {mois(p_fin)}, hors assurance et frais de notaire. Les "
                        "banques demandent que le crédit ne dépasse pas 35 % des revenus.", L, 8.5, "texte", GRIS, 1.5)
     paragraphe(page, M, max(y + 10, 760), f"Source : {taux['source']}, taux mensuels des nouveaux crédits à "
@@ -1736,11 +1753,10 @@ def charger_contexte(analyse, infos):
             dy = max(abs(ctxm.c.distance_m(lat, lon, v["lat"], lon)) for v in pts)
             larg = max(2 * dx, 2 * dy * L / 205, 500) * 1.2
             ctx["plan_ventes"] = ctxm.plan(lat, lon, larg, larg * 205 / L, 1500)
-    if infos.get("document") == "vente":
-        try:
-            ctx["taux"] = ctxm.taux_credit()
-        except Exception:  # la BCE ne répond pas comme prévu : pas de page crédit
-            ctx["taux"] = None
+    try:  # les taux des crédits immobiliers, pour la page « Le crédit des acheteurs »
+        ctx["taux"] = ctxm.taux_credit()
+    except Exception:  # la BCE ne répond pas comme prévu : pas de page crédit
+        ctx["taux"] = None
     if bien.get("code_commune"):
         try:
             ctx["insee"] = ctxm.insee(bien["code_commune"], bien.get("type") or "appartement")
@@ -1803,6 +1819,8 @@ def composer(analyse, infos, ctx=None):
         page_ventes(pdf.nouvelle_page(), analyse, infos, lignes, marque, suivant(), ctx)
         if analyse.get("concurrence"):
             page_concurrence(pdf.nouvelle_page(), analyse, infos, jour, marque, suivant())
+        if ctx.get("taux"):
+            page_credit(pdf.nouvelle_page(), analyse, infos, marque, suivant(), ctx["taux"])
     if (infos.get("estimation") or {}).get("afficher"):
         page_estimation(pdf.nouvelle_page(), analyse, infos, marque, suivant())
     if quartier(analyse):
@@ -1845,7 +1863,8 @@ def main(argv=None):
     ctx = {} if args.sans_internet else charger_contexte(analyse, infos)
     pdf, avertissements = composer(analyse, infos, ctx)
     for cle, quoi in (("plan_bien", "les plans"), ("poi", "les points d'intérêt"), ("insee", "les chiffres de l'INSEE"),
-                      ("dpe", "les DPE de l'ADEME")):
+                      ("dpe", "les DPE de l'ADEME"),
+                      ("taux", "les taux des crédits immobiliers")):
         if not args.sans_internet and (analyse.get("bien") or {}).get("lat") is not None and not ctx.get(cle):
             avertissements.append(f"Pas de réponse pour {quoi} : pages correspondantes laissées de côté.")
     pdf.enregistrer(args.sortie)

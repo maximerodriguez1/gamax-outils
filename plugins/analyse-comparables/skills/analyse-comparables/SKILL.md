@@ -5,7 +5,7 @@ description: "À utiliser dès qu'un agent immobilier parle d'estimation, de ren
 
 # Analyse des comparables
 
-*Gamax Academy, version 6.4.2. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre lui-même la recherche Leboncoin dans le navigateur ; si Leboncoin bloque, l'agent copie-colle la page.*
+*Gamax Academy, version 6.5.0. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). Pour les annonces en cours, Claude ouvre lui-même la recherche Leboncoin dans le navigateur ; si Leboncoin bloque, l'agent copie-colle la page.*
 
 Ce skill prépare le **rendez-vous d'estimation** d'un agent immobilier. L'agent arrive chez le vendeur avec les ventes vraiment signées autour de chez lui et la concurrence que verront ses acheteurs, et il pose sur la table un **avis de valeur imprimé** à son nom : le bien, le quartier, la ville, les ventes signées, la concurrence. Le prix, c'est lui qui l'annonce, de vive voix, au bon moment, sauf s'il veut la fourchette imprimée. Le skill sert aussi à vérifier un prix avant de signer un mandat.
 
@@ -136,7 +136,7 @@ Selon ce que répond le programme :
 | 0 mais « Aucune vente comparable » | Rien de comparable publié | Dis-le et demande les ventes qu'il connaît |
 
 **Quand il n'y a pas internet (code 3)**, dis-le simplement, et donne la marche à suivre selon l'endroit :
-- **Dans l'onglet « Code » de l'application Claude** (le cas normal) : vérifier que l'ordinateur est connecté à internet, puis refaire la demande. Si un pare-feu d'entreprise bloque, il faut autoriser `data.geopf.fr`, `www.data.gouv.fr` et `tabular-api.data.gouv.fr`.
+- **Dans l'onglet « Code » de l'application Claude** (le cas normal) : vérifier que l'ordinateur est connecté à internet, puis refaire la demande. Si un pare-feu d'entreprise bloque, il faut autoriser `data.geopf.fr`, `www.data.gouv.fr` et `tabular-api.data.gouv.fr` (et `data-api.ecb.europa.eu` pour la page sur le crédit).
 - **Sur claude.ai, dans une conversation** : les ventes les plus récentes n'y sont pas joignables. Conseille d'utiliser l'onglet « Code » de l'application Claude (Claude Pro). À défaut : Réglages, puis Capacités, autoriser `data.geopf.fr`, `files.data.gouv.fr` et `geo-dvf.s3.sbg.io.cloud.ovh.net`, puis ouvrir une nouvelle conversation.
 
 En attendant, il peut aussi te donner les ventes qu'il connaît. Ne fais jamais l'analyse de tête à la place du programme.
@@ -201,6 +201,7 @@ Le programme met en page tout seul un **avis de valeur** de 10 à 13 pages A4, a
 6. **le marché du quartier**, année par année, et combien de ventes à chaque tranche de prix au m² ;
 7. **les ventes signées** : le prix du milieu au m², le plan numéroté et le tableau des 10 ventes les plus proches ;
 8. **la concurrence**, si tu as lu les annonces ;
+8 bis. **le crédit des acheteurs** : le taux moyen des crédits immobiliers en France sur 13 mois (Banque de France), et ce que coûte un crédit par mois aujourd'hui par rapport à il y a un an. Le calcul porte sur le milieu de la fourchette si elle est imprimée, sinon sur un exemple de 200 000 € empruntés (pour ne rien dévoiler du prix) ;
 9. **la fourchette**, seulement si l'agent l'a demandée ;
 10. **la liste de toutes les ventes du quartier**, de la plus proche à la plus éloignée, avec les dates exactes (les 60 plus proches ; au-delà, « sur demande ») ;
 11. **la page contact**.
