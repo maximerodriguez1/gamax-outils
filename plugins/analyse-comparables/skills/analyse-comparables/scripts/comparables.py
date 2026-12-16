@@ -779,6 +779,18 @@ def lien_leboncoin(type_cible, surface, pieces, commune, code_postal):
     return "https://www.leboncoin.fr/recherche?" + urllib.parse.urlencode(params, safe="_-")
 
 
+def lien_leboncoin_elargi(type_cible, surface, pieces, commune, code_postal, lat, lon, rayon_km=10):
+    """La même recherche à rayon_km autour de la commune, à une pièce près : quand la commune seule ne donne rien."""
+    lien = lien_leboncoin(type_cible, surface, None, commune, code_postal)
+    if not lien or lat is None or lon is None:
+        return None
+    ville = re.search(r"locations=([^&]+)", lien).group(1)
+    lien = lien.replace(f"locations={ville}", f"locations={ville}__{lat:.5f}_{lon:.5f}_5000_{rayon_km * 1000}")
+    if pieces:
+        lien += f"&rooms={max(1, pieces - 1)}-{pieces + 1}"
+    return lien
+
+
 def analyser_concurrence(annonces, surface_bien, prix_affiche_bien, med_signe, haut_signe):
     """Les annonces en cours, à part des ventes signées : ce que voit l'acheteur aujourd'hui."""
     if not annonces:
@@ -986,7 +998,9 @@ def analyser(args):
         if not lues:
             alertes.append("Aucune annonce lisible dans la page Leboncoin fournie : vérifiez qu'il s'agit bien de la page de résultats.")
     args.infos_annonces = {"page": page_annonces,
-                           "lien": lien_leboncoin(type_cible, args.surface, args.pieces, bien.get("commune"), bien.get("code_postal"))}
+                           "lien": lien_leboncoin(type_cible, args.surface, args.pieces, bien.get("commune"), bien.get("code_postal")),
+                           "lien_elargi": lien_leboncoin_elargi(type_cible, args.surface, args.pieces, bien.get("commune"),
+                                                                bien.get("code_postal"), bien.get("lat"), bien.get("lon"))}
     if annonces:
         alertes.append("Les annonces sont des prix demandés, honoraires en général compris ; les ventes signées sont des prix d'acte, "
                        "en général sans les honoraires payés par l'acquéreur. L'écart entre les deux comprend donc les honoraires et la négociation.")
@@ -1319,6 +1333,8 @@ def resume(res):
             l += ["", "(Pas encore d'annonces en cours : ouvre la recherche Leboncoin ci-dessous pour ajouter la concurrence.)"]
     if res.get("recherche_annonces"):
         l += ["", f"Recherche Leboncoin réglée sur le bien : {res['recherche_annonces']}"]
+    if res.get("recherche_annonces_elargie"):
+        l += [f"Recherche Leboncoin élargie (10 km autour, une pièce de plus ou de moins) : {res['recherche_annonces_elargie']}"]
     if res.get("alertes"):
         l += ["", "## À savoir"] + [f"- {a}" for a in res["alertes"]]
     return "\n".join(l)
@@ -1394,6 +1410,8 @@ def main():
     infos = getattr(args, "infos_annonces", None)
     if infos and "erreur" not in res:
         res["recherche_annonces"] = infos["lien"]
+        if infos.get("lien_elargi"):
+            res["recherche_annonces_elargie"] = infos["lien_elargi"]
         if infos["page"]:
             if res.get("concurrence"):
                 res["concurrence"]["page"] = infos["page"]

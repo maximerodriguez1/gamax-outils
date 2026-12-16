@@ -826,7 +826,9 @@ def page_concurrence(page, analyse, infos, jour, marque, numero):
                                                     if pa.get("annonces_sur_le_site") else "")
     if len(cc.get("annonces") or []) > tableau_max:
         note += f". Le tableau montre les {tableau_max} plus proches en surface ; les chiffres portent sur toutes"
-    paragraphe(page, M, y + 4, note + ".", L, 7.5, "texte", GRIS, 1.5)
+    y = paragraphe(page, M, y + 4, note + ".", L, 7.5, "texte", GRIS, 1.5)
+    if infos.get("concurrence_elargie"):
+        paragraphe(page, M, y + 2, infos["concurrence_elargie"].strip().rstrip(".") + ".", L, 7.5, "moyen", TEXTE, 1.5)
 
 
 def page_marche(page, analyse, infos, marque, numero, ctx=None):
@@ -1206,7 +1208,7 @@ def page_bien(page, analyse, infos, marque, numero, ctx):
         y = paragraphe(page, M, y, bien_i["description_longue"], L, 10.5, "texte", TEXTE, 1.55) + 14
 
     atouts, points = bien_i.get("atouts") or [], bien_i.get("points") or []
-    if atouts or points:
+    if (atouts or points) and infos.get("document") != "vente":  # outil 2 : page « Ce qu'en disent les acheteurs »
         demi = (L - 16) / 2
         hauteur = 0
         for elements in (atouts, points):
@@ -1517,7 +1519,8 @@ def page_contact(page, analyse, infos, marque):
         etiquette(page, x + 14, yy + 18, lib, GRIS, 6.8)
         ecrire(page, x + 14, yy + 37, une_ligne(v, col - 24, 11.5, "moyen"), 11.5, "moyen", TEXTE)
     y += ((len(lignes) - 1) // 2 + 1) * 62 + 30
-    paragraphe(page, M + 40, y, "Une question sur cet avis de valeur, une vente qui vous intrigue, un projet à affiner : "
+    quoi = "ce point sur la vente" if infos.get("document") == "vente" else "cet avis de valeur"
+    paragraphe(page, M + 40, y, f"Une question sur {quoi}, une vente qui vous intrigue, un projet à affiner : "
                "appelez-moi, je prends le temps de vous répondre.", L - 80, 10.5, "texte", GRIS, 1.6)
     if marque.logo:
         _, (pw, ph) = marque.logo
@@ -1525,6 +1528,187 @@ def page_contact(page, analyse, infos, marque):
         w_ = min(150, h_ * pw / ph)
         h_ = w_ * ph / pw
         page.image_jpeg(marque.logo[0], A4_L / 2 - w_ / 2, 760 - h_, w_, h_)
+
+
+# --------------------------------------------------------------------------- pages du « Point sur la vente » (outil 2)
+
+def mensualite(capital, taux_pct, annees):
+    """Mensualité d'un prêt à taux fixe, hors assurance."""
+    n, t = annees * 12, taux_pct / 100 / 12
+    return capital / n if t == 0 else capital * t / (1 - (1 + t) ** -n)
+
+
+def prix_m2_du_bien(analyse, infos):
+    """Le prix du bien au m², sur la même base que les ventes signées (hors honoraires de l'acquéreur)."""
+    b = analyse.get("bien") or {}
+    prix = b.get("prix_compare") or (infos.get("en_vente") or {}).get("prix_affiche")
+    return round(prix / b["surface"] / 10) * 10 if prix and b.get("surface") else None
+
+
+def page_face_au_marche(page, analyse, infos, marque, numero):
+    q = quartier(analyse)
+    c = q or analyse["comparables"]
+    cc = analyse.get("concurrence")
+    bien = analyse.get("bien") or {}
+    y = entete(page, marque, numero, "Face au marché", "Votre prix face au marché")
+    y = paragraphe(page, M, y, "Les acheteurs comparent votre bien à ce qui s'est vendu autour et à ce qui est en "
+                   "vente en ce moment. Voici où se place votre prix.", L, 10.5, "texte", GRIS, 1.55) + 8
+    pm2 = prix_m2_du_bien(analyse, infos)
+    cases = [(euros_m2(pm2), "votre prix")] if pm2 else []
+    cases.append((euros_m2(c["prix_m2_median"]), "prix du milieu des ventes signées"))
+    if cc:
+        cases.append((euros_m2(cc["prix_m2_median"]), "prix du milieu des biens en vente"))
+    page.ligne(M, y, D, y, FILET, 0.8)
+    l = L / len(cases)
+    for i, (valeur, legende) in enumerate(cases):
+        x = M + i * l + (0 if i == 0 else 16)
+        if i:
+            page.ligne(M + i * l, y + 12, M + i * l, y + 58, FILET, 0.8)
+        chiffre(page, x, y + 38, valeur, 24, marque.couleur if i == 0 else TEXTE)
+        ecrire(page, x, y + 54, une_ligne(legende, l - 20, 8.5), 8.5, "texte", GRIS)
+    page.ligne(M, y + 68, D, y + 68, FILET, 0.8)
+    y += 80
+    valeurs = list(c.get("prix_m2_tous") or [])
+    if valeurs:
+        y = nuage(page, y + 8, marque, valeurs, c["prix_m2_median"], pm2) + 10
+
+    faits = []
+    if pm2 and valeurs:
+        moins = sum(1 for v in valeurs if v < pm2)
+        faits.append(f"{moins} des {len(valeurs)} ventes signées comparables se sont faites à un prix au m² plus bas "
+                     "que le vôtre.")
+        ecart = (pm2 - c["prix_m2_median"]) / c["prix_m2_median"] * 100
+        if abs(ecart) >= 1:
+            faits.append(f"Votre prix est {pourcent_sans_signe(round(ecart))} {'au-dessus' if ecart > 0 else 'en dessous'} "
+                         "du prix du milieu des ventes signées.")
+    if cc:
+        t = f"{pluriel(cc['nombre'], 'bien')} comparable{'s' if cc['nombre'] > 1 else ''} en vente en ce moment"
+        if cc.get("avec_baisse"):
+            t += f" : {cc['avec_baisse']} {'ont' if cc['avec_baisse'] > 1 else 'a'} déjà baissé leur prix"
+        if cc.get("part_annonces_moins_cheres_que_le_bien_pct") is not None:
+            n_moins = round(cc["part_annonces_moins_cheres_que_le_bien_pct"] / 100 * cc["nombre"])
+            t += f"{',' if cc.get('avec_baisse') else ' :'} {n_moins} {'sont moins chers' if n_moins > 1 else 'est moins cher'} au m² que le vôtre"
+        faits.append(t + ".")
+        if infos.get("concurrence_elargie"):
+            faits.append(infos["concurrence_elargie"].strip().rstrip(".") + ".")
+    ev = infos.get("en_vente") or {}
+    morceaux = [m for m in (f"en vente depuis {ev['en_ligne_depuis']}" if ev.get("en_ligne_depuis") else None,
+                            pluriel(ev["visites"], "visite") if ev.get("visites") is not None else None,
+                            pluriel(ev["offres"], "offre") if ev.get("offres") is not None else None) if m]
+    if morceaux:
+        faits.append("Votre bien : " + ", ".join(morceaux) + ".")
+    if faits:
+        page.ligne(M, y, D, y, FILET, 0.8)
+        y = liste(page, M, y + 24, "Ce que disent les chiffres", faits, L, marque)
+    if bien.get("prix_compare") and bien.get("prix_affiche") and bien["prix_compare"] != bien["prix_affiche"]:
+        paragraphe(page, M, y + 4, "Votre prix est compté hors honoraires à la charge de l'acquéreur, comme les "
+                   "ventes signées.", L, 7.5, "texte", GRIS, 1.5)
+
+
+def page_retours(page, infos, marque, numero):
+    bien_i, ev = infos.get("bien") or {}, infos.get("en_vente") or {}
+    y = entete(page, marque, numero, "Ce qu'en disent les acheteurs", "Ce qui plaît, ce qui freine")
+    y = paragraphe(page, M, y, "Ce que les visites et l'annonce nous apprennent sur votre bien, vu par les acheteurs.",
+                   L, 10.5, "texte", GRIS, 1.55) + 10
+    demi = (L - 16) / 2
+    blocs = (("Ce qui plaît", bien_i.get("atouts") or [], "+", (0.18, 0.55, 0.33)),
+             ("Ce qui freine", bien_i.get("points") or [], "–", (0.85, 0.45, 0.15)))
+    hauteur = 0
+    for _, elements, _, _ in blocs:
+        h_ = 52
+        for e in elements:
+            h_ += 16 * len(ps.couper(insecables(str(e)), demi - 46, 10.5, False, _police("texte"))) + 6
+        hauteur = max(hauteur, h_ + 8)
+    hauteur = min(hauteur, 420)
+    for j, (titre, elements, signe, couleur) in enumerate(blocs):
+        x = M + j * (demi + 16)
+        page.rect(x, y, demi, hauteur, remplissage=teinte(couleur, 0.08))
+        page.cercle(x + 22, y + 24, 10, couleur)
+        centre(page, x + 22, y + 29, signe, 14, "fort", (1, 1, 1))
+        ecrire(page, x + 40, y + 29, titre, 12.5, "fort", TEXTE)
+        yy = y + 56
+        for e in elements:
+            for k, l_ in enumerate(ps.couper(insecables(str(e)), demi - 46, 10.5, False, _police("texte"))):
+                if yy > y + hauteur - 10:
+                    break
+                if k == 0:
+                    page.cercle(x + 22, yy - 3.6, 2.2, couleur)
+                ecrire(page, x + 32, yy, l_, 10.5)
+                yy += 16
+            yy += 6
+    y += hauteur + 30
+    retours = ev.get("retours") or []
+    if retours:
+        page.ligne(M, y, D, y, FILET, 0.8)
+        etiquette(page, M, y + 24, "Ce qu'ont dit les visiteurs", marque.couleur)
+        y += 46
+        for r_ in retours:
+            if y > 760:
+                break
+            page.rect(M, y - 12, 2.5, 18, remplissage=marque.couleur)
+            y = paragraphe(page, M + 14, y, f"« {str(r_).strip().strip('«»“” ')} »", L - 14, 11, "titre", TEXTE, 1.45) + 8
+
+
+MOIS_CREDIT = 25  # durée de crédit retenue (années) pour les exemples
+
+
+def page_credit(page, analyse, infos, marque, numero, taux):
+    serie = taux["serie"]
+    (p_fin, t_fin), (p_deb, t_deb) = serie[-1], serie[0]
+    mois = lambda p: f"{MOIS[int(p[5:7]) - 1]} {p[:4]}"
+    taux_txt = lambda v: f"{v:.2f}".replace(".", ",") + NBSP + "%"
+    y = entete(page, marque, numero, "Le crédit des acheteurs", "Ce que paient vos acheteurs")
+    sens = "monté" if t_fin > t_deb + 0.04 else ("baissé" if t_fin < t_deb - 0.04 else "peu bougé")
+    intro = (f"La plupart des acheteurs empruntent. En un an, le taux moyen des crédits immobiliers a {sens} : "
+             f"{taux_txt(t_fin)} en {mois(p_fin)}, contre {taux_txt(t_deb)} en {mois(p_deb)}.")
+    y = paragraphe(page, M, y, intro, L, 10.5, "texte", GRIS, 1.55) + 8
+    y = chiffre_cle(page, y, marque, taux_txt(t_fin), f"taux moyen des nouveaux crédits immobiliers en France, "
+                    f"{mois(p_fin)}, hors assurance", f"Il y a un an : {taux_txt(t_deb)}")
+    # les barres mois par mois
+    y += 34
+    haut, base = 120, y + 120
+    vmin = min(v for _, v in serie) - 0.3
+    vmax = max(v for _, v in serie)
+    case = L / len(serie)
+    lb = min(26, case * 0.6)
+    for i, (p, v) in enumerate(serie):
+        xc = M + i * case + case / 2
+        h = 18 + (haut - 18) * (v - vmin) / max(vmax - vmin, 0.01)
+        page.rect(xc - lb / 2, base - h, lb, h,
+                  remplissage=marque.couleur if i == len(serie) - 1 else teinte(marque.couleur, 0.28))
+        if i in (0, len(serie) - 1) or i % 3 == 0:
+            centre(page, xc, base - h - 6, f"{v:.2f}".replace(".", ","), 7.5, "fort")
+            centre(page, xc, base + 14, f"{MOIS_COURTS[int(p[5:7]) - 1]} {p[2:4]}", 7.5, "texte", GRIS)
+    page.ligne(M, base, D, base, FILET_FONCE, 0.8)
+    y = base + 40
+
+    prix = (infos.get("en_vente") or {}).get("prix_affiche") or (analyse.get("bien") or {}).get("prix_affiche")
+    if prix:
+        emprunt = prix * 0.9
+        m_fin, m_deb = mensualite(emprunt, t_fin, MOIS_CREDIT), mensualite(emprunt, t_deb, MOIS_CREDIT)
+        revenus = m_fin / 0.35
+        page.ligne(M, y, D, y, FILET, 0.8)
+        etiquette(page, M, y + 24, "Pour acheter votre bien au prix affiché", marque.couleur)
+        y += 44
+        cases = [(euros(round(m_fin / 10) * 10), f"par mois aujourd'hui, sur {MOIS_CREDIT} ans"),
+                 (euros(round(revenus / 100) * 100), "de revenus par mois au moins pour le foyer")]
+        if abs(m_fin - m_deb) >= 10:
+            diff = round(abs(m_fin - m_deb) / 5) * 5
+            cases.insert(1, (("+" if m_fin > m_deb else "−") + euros(diff), f"par mois par rapport à {mois(p_deb)}"))
+        l = L / len(cases)
+        for i, (valeur, legende) in enumerate(cases):
+            x = M + i * l + (0 if i == 0 else 16)
+            if i:
+                page.ligne(M + i * l, y + 2, M + i * l, y + 46, FILET, 0.8)
+            chiffre(page, x, y + 26, valeur, 21, marque.couleur if i == 0 else TEXTE)
+            paragraphe(page, x, y + 44, legende, l - 22, 8.5, "texte", GRIS, 1.4)
+        y += 72
+        y = paragraphe(page, M, y, f"Calcul pour un acheteur qui emprunte 90 % du prix affiché ({euros(prix)}), "
+                       f"sur {MOIS_CREDIT} ans, au taux moyen de {mois(p_fin)}, hors assurance et frais de notaire. Les "
+                       "banques demandent que le crédit ne dépasse pas 35 % des revenus.", L, 8.5, "texte", GRIS, 1.5)
+    paragraphe(page, M, max(y + 10, 760), f"Source : {taux['source']}, taux mensuels des nouveaux crédits à "
+               "l'habitat aux particuliers.", L, 7.5, "texte", GRIS, 1.5)
+
 
 
 def charger_contexte(analyse, infos):
@@ -1552,6 +1736,11 @@ def charger_contexte(analyse, infos):
             dy = max(abs(ctxm.c.distance_m(lat, lon, v["lat"], lon)) for v in pts)
             larg = max(2 * dx, 2 * dy * L / 205, 500) * 1.2
             ctx["plan_ventes"] = ctxm.plan(lat, lon, larg, larg * 205 / L, 1500)
+    if infos.get("document") == "vente":
+        try:
+            ctx["taux"] = ctxm.taux_credit()
+        except Exception:  # la BCE ne répond pas comme prévu : pas de page crédit
+            ctx["taux"] = None
     if bien.get("code_commune"):
         try:
             ctx["insee"] = ctxm.insee(bien["code_commune"], bien.get("type") or "appartement")
@@ -1588,6 +1777,18 @@ def composer(analyse, infos, ctx=None):
         return numero
 
     page_bien(pdf.nouvelle_page(), analyse, infos, marque, suivant(), ctx)
+    vente = infos.get("document") == "vente"
+    if vente:
+        page_face_au_marche(pdf.nouvelle_page(), analyse, infos, marque, suivant())
+        page_ventes(pdf.nouvelle_page(), analyse, infos, lignes, marque, suivant(), ctx)
+        if analyse.get("concurrence"):
+            page_concurrence(pdf.nouvelle_page(), analyse, infos, jour, marque, suivant())
+        page_marche(pdf.nouvelle_page(), analyse, infos, marque, suivant(), ctx)
+        if ctx.get("taux"):
+            page_credit(pdf.nouvelle_page(), analyse, infos, marque, suivant(), ctx["taux"])
+        bien_i, ev = infos.get("bien") or {}, infos.get("en_vente") or {}
+        if bien_i.get("atouts") or bien_i.get("points") or ev.get("retours"):
+            page_retours(pdf.nouvelle_page(), infos, marque, suivant())
     if ctx.get("poi"):
         page_quartier(pdf.nouvelle_page(), analyse, marque, suivant(), ctx)
     ins = ctx.get("insee")
@@ -1597,10 +1798,11 @@ def composer(analyse, infos, ctx=None):
         page_dpe(pdf.nouvelle_page(), analyse, infos, jour, marque, suivant(), ctx)
     if ins and ins.get("pieces"):
         page_acquereurs(pdf.nouvelle_page(), analyse, marque, suivant(), ctx)
-    page_marche(pdf.nouvelle_page(), analyse, infos, marque, suivant(), ctx)
-    page_ventes(pdf.nouvelle_page(), analyse, infos, lignes, marque, suivant(), ctx)
-    if analyse.get("concurrence"):
-        page_concurrence(pdf.nouvelle_page(), analyse, infos, jour, marque, suivant())
+    if not vente:
+        page_marche(pdf.nouvelle_page(), analyse, infos, marque, suivant(), ctx)
+        page_ventes(pdf.nouvelle_page(), analyse, infos, lignes, marque, suivant(), ctx)
+        if analyse.get("concurrence"):
+            page_concurrence(pdf.nouvelle_page(), analyse, infos, jour, marque, suivant())
     if (infos.get("estimation") or {}).get("afficher"):
         page_estimation(pdf.nouvelle_page(), analyse, infos, marque, suivant())
     if quartier(analyse):

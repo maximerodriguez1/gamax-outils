@@ -5,9 +5,9 @@ description: "À utiliser dès qu'un agent immobilier a un bien en vente qui ne 
 
 # Vendez enfin les biens qui ne se vendent pas
 
-*Gamax Academy, version 2.0. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). L'annonce de l'agent et les annonces en face, Claude les lit lui-même dans le Chrome de l'agent ; si Leboncoin bloque, l'agent copie-colle la page.*
+*Gamax Academy, version 2.1. Fait pour Claude Code (l'onglet « Code » de l'application Claude, sur l'ordinateur de l'agent), avec Python 3 et internet. Les ventes signées vont jusqu'à la dernière publication de l'État (environ 6 mois de retard). L'annonce de l'agent et les annonces en face, Claude les lit lui-même dans le Chrome de l'agent ; si Leboncoin bloque, l'agent copie-colle la page.*
 
-Un agent a un bien en vente depuis des semaines, des visites, pas d'offre. Ce skill lui dit **ce qui bloque** : le prix face aux ventes vraiment signées autour et aux biens en vente en face, l'annonce, les photos. Il **réécrit l'annonce**, propose l'ordre des photos et celles à refaire, et prépare **le message et le rendez-vous** pour faire accepter le bon prix au vendeur, avec un **dossier imprimé**, « Point sur la vente », qui ne montre que des faits.
+Un agent a un bien en vente depuis des semaines, des visites, pas d'offre. Ce skill lui dit **ce qui bloque** : le prix face aux ventes vraiment signées autour et aux biens en vente en face, l'annonce, les photos. Il **réécrit l'annonce**, propose l'ordre des photos et celles à refaire, et prépare **le message et le rendez-vous** pour faire accepter le bon prix au vendeur, avec un **dossier imprimé**, « Point sur la vente », qui ne montre que des faits, et un **rapport complet** pour l'agent seul.
 
 Il ne devine rien. Chaque prix que tu cites vient du programme `scripts/comparables.py`, des ventes données par l'agent ou des annonces que tu as lues. Sur le prix, tu donnes un verdict appuyé sur des chiffres. Sur l'annonce, les photos et les visites, tu fais des **observations à vérifier**, pas des certitudes. L'agent garde le dernier mot : tu prépares, il décide.
 
@@ -100,6 +100,7 @@ Pour savoir si le prix bloque, il faut voir ce que l'acheteur voit **en face**. 
 - Ouvre le lien « Recherche Leboncoin réglée sur le bien » dans le Chrome de l'agent, sans changer les filtres, et enregistre le texte de la page dans `annonces-page1.txt`. Garde chaque annonce entière, chiffres et mots tels quels (la ligne « Prix: … € » avec « Baisse de prix » si elle y est, la ligne « Appartement · 3 pièces · 65m² · Étage 2/4 », « Classe énergie … », « Bien neuf », « Située à … »), et la ligne « … annonces » du haut.
 - Si la page annonce plus d'annonces qu'elle n'en montre, ouvre `&page=2`, `&page=3` : **3 pages au plus**. Ne clique pas sur les annonces une par une.
 - **Retire l'annonce de l'agent lui-même** si elle y figure (même prix, même surface).
+- **Si la recherche donne moins de 3 biens comparables** (hors l'annonce de l'agent), ce qui arrive souvent dans un village : ouvre le lien « Recherche Leboncoin élargie » (10 km autour, une pièce de plus ou de moins) et lis-la de la même façon (`annonces-elargie-page1.txt`…). Vérifie en haut de la page que la recherche porte bien sur la commune « + 10 km » ; sinon, règle le rayon à 10 km dans le filtre de localisation, sans toucher aux autres filtres. Garde les pages de la première recherche avec celles de la recherche élargie dans `--page-annonces` (les doublons sont écartés). **Dis toujours pourquoi tu as élargi**, en une phrase, à l'agent et dans `infos.json` (`concurrence_elargie`, voir l'étape 8) : par exemple « Aucune maison comparable en vente à Prasville même : recherche élargie à 10 km autour, de 6 à 8 pièces. » Ne va pas au-delà de 10 km.
 - Relance l'analyse avec `--page-annonces annonces-page1.txt annonces-page2.txt …`.
 - **Si c'est bloqué**, donne la solution avant le dossier, dans un message court : ouvrir le lien, Cmd+A puis Cmd+C, coller la page ici ; ou répondre « sans », et tu fais le dossier sans la concurrence. Quand il colle la page, enregistre-la telle quelle dans `annonces-page1.txt` et relance avec `--page-annonces`.
 
@@ -115,7 +116,7 @@ Selon ce que répond le programme :
 | 4 | Adresse introuvable | Demande l'adresse exacte |
 | 0 mais « Aucune vente comparable » | Rien de comparable publié | Dis-le et demande les ventes qu'il connaît |
 
-**Quand il n'y a pas internet (code 3)** : vérifier que l'ordinateur est connecté, puis refaire la demande. Si un pare-feu d'entreprise bloque, il faut autoriser `data.geopf.fr`, `www.data.gouv.fr` et `tabular-api.data.gouv.fr`. En attendant, il peut te donner les ventes qu'il connaît. Ne fais jamais l'analyse de tête.
+**Quand il n'y a pas internet (code 3)** : vérifier que l'ordinateur est connecté, puis refaire la demande. Si un pare-feu d'entreprise bloque, il faut autoriser `data.geopf.fr`, `www.data.gouv.fr` et `tabular-api.data.gouv.fr` (et `data-api.ecb.europa.eu` pour la page sur le crédit). En attendant, il peut te donner les ventes qu'il connaît. Ne fais jamais l'analyse de tête.
 
 **Les ventes les plus récentes.** Si le résultat contient l'alerte « Ventes publiées après le … inaccessibles d'ici », dis-le en une phrase : « Les ventes publiées s'arrêtent au [date] ; si vous en connaissez de plus récentes autour du bien, donnez-les-moi. » L'analyse reste valable.
 
@@ -151,7 +152,7 @@ Dans cet ordre, avec des titres courts. Écris toujours « net vendeur » ou « 
 1. **Pourquoi il ne se vend pas**, en trois parties courtes :
    - **Le prix**, chiffres à l'appui : l'écart avec les ventes signées, et avec la concurrence. Verdict clair : « le prix bloque » ou « le prix n'est pas le problème ».
    - **L'annonce** : titre, texte, informations qui manquent, prix juste au-dessus d'un seuil de recherche. Des observations à vérifier.
-   - **Les photos et les visites** : la première photo, la lumière, le nombre, l'ordre ; ce qui revient dans les retours des visiteurs et ce que ça suggère.
+   - **Les photos et les visites** : la première photo, la lumière, le nombre, l'ordre ; ce qui revient dans les retours des visiteurs et ce que ça suggère. **Si les photos sont de mauvaise qualité** (sombres, floues, de travers, prises au téléphone de trop près, pièces en désordre), dis-le franchement, en premier dans cette partie : c'est souvent la première raison pour laquelle une annonce n'attire pas.
    Sans annonce ni photos, dis-le en une phrase et demande-les pour aller plus loin.
 2. **Le prix à proposer**, si le prix bloque : dans la fourchette, sous un seuil de recherche (249 000 € plutôt que 252 000 €), en une seule baisse franche plutôt que plusieurs petites. Net vendeur et prix affiché. **Vérifie ce prix face aux ventes que tu montres** : si la plupart sont moins chères au m² que lui, ton prix est trop haut, ou tes ventes sont mal choisies.
 3. **Les ventes à montrer au vendeur** : 3 à 5, rue sans numéro, jamais « dans votre immeuble », et une ou deux annonces concurrentes parlantes (une déjà baissée, par exemple). Avant de donner un argument, vérifie qu'il ne se retourne pas contre l'agent : compare toujours au m² quand les surfaces diffèrent (« elles sont plus petites » pousse le vendeur à demander plus, puisque son bien est plus grand).
@@ -161,7 +162,7 @@ Dans cet ordre, avec des titres courts. Écris toujours « net vendeur » ou « 
 6. **La trame du rendez-vous** : les faits (durée, visites, ce qu'ont dit les visiteurs rappelés) ; les ventes signées et les biens en face, dossier sur la table ; ce que vivent les acheteurs (ils comparent tout, un bien trop cher fait vendre les autres) ; la nouvelle annonce et les nouvelles photos ; la décision. **Si c'est non**, une règle écrite et datée : « on garde votre prix trois semaines ; sans offre au [date], on passe à [prix] ». Compte trois semaines utiles, hors fêtes de fin d'année ou mois d'août.
 7. **L'annonce réécrite** (étape 6).
 8. **Les photos** (étape 7).
-9. **Le dossier à imprimer** (étape 8), puis sa fiche à recopier si c'est le premier dossier de la conversation.
+9. **Les deux documents** (étape 8) : le dossier à imprimer pour le vendeur et le rapport complet pour l'agent, puis sa fiche à recopier si c'est le premier dossier de la conversation.
 
 **Si le prix n'est pas le problème** (au niveau de la valeur du milieu ou en dessous, voir l'étape 4), dis-le franchement : les ventes ne justifient pas de baisse. Saute les points 2, 5 et la partie prix de la trame. Concentre-toi sur l'annonce, les photos, la diffusion et les conditions de visite, avec deux ou trois pistes concrètes, et donne les ventes qui confirment le prix.
 
@@ -180,11 +181,15 @@ Rends un **titre** et un **texte** prêts à coller. Enregistre-les aussi dans `
 - **Le nouvel ordre** : en premier, la photo la plus lumineuse et la plus large (la pièce de vie, ou la façade et le jardin pour une maison) ; puis la pièce de vie, la cuisine, les chambres, la salle de bain, l'extérieur, la vue. Cite chaque photo par ce qu'elle montre.
 - **Les photos à refaire**, chacune avec la raison et le geste : sombre (en plein jour, toutes les lumières allumées), de travers (horizontales droites), prise trop près (dans un angle de la pièce, à hauteur de poitrine), pièce encombrée (ranger, ouvrir les volets), floue ou avec reflets.
 - **Les photos qui manquent** : une pièce sans photo, l'extérieur, la vue, le plan.
+- **La photo de l'agent ou de l'équipe, et le logo de l'agence** : ne conseille jamais de les retirer. Ils rassurent l'acheteur et montrent qui vend : conseille seulement de les mettre en dernière position.
+- **Pour le rapport de l'agent**, note chaque photo dans l'ordre de l'annonce : ce qu'elle montre, « à garder », « à refaire » ou « à déplacer », et le geste à faire.
 - **Ne crée, ne modifie ni ne meuble jamais une photo**, même si on te le demande : une photo retouchée trompe l'acheteur et se retourne contre l'agent à la visite.
 
-## Étape 8 : le dossier à remettre au vendeur
+## Étape 8 : les deux documents
 
-Le programme met en page tout seul le dossier **« Point sur la vente »**, au nom et aux couleurs de l'agent : la couverture (la date, le nom du vendeur, la carte de l'agent, le plan du quartier) ; le bien, avec sa durée en vente, ses visites, ses offres et son prix affiché ; le quartier et la ville ; le marché du quartier ; les ventes signées (le prix du milieu, le plan et les 10 plus proches, avec son prix affiché au m² en repère) ; la concurrence, si tu as lu les annonces ; la liste de toutes les ventes du quartier ; la page contact. **Il ne contient aucune recommandation de prix** : ni fourchette, ni valeur, ni nouveau prix. Le vendeur voit les faits ; l'agent parle du prix.
+Deux PDF, aux nom et couleurs de l'agent :
+- **« Point sur la vente », pour le vendeur**, à imprimer et poser sur la table. Le programme le met en page tout seul : la couverture ; le bien, avec sa durée en vente, ses visites, ses offres et son prix affiché ; **son prix face au marché** (son prix au m² à côté du prix du milieu des ventes signées et des biens en vente, combien de ventes se sont faites moins cher, combien de biens en face ont déjà baissé) ; les ventes signées ; la concurrence ; le marché du quartier ; **le crédit des acheteurs** (le taux moyen des crédits immobiliers sur 13 mois, et ce que coûte son bien par mois à un acheteur aujourd'hui) ; **ce qui plaît, ce qui freine**, avec ce qu'ont dit les visiteurs ; le quartier et la ville ; la liste de toutes les ventes du quartier ; la page contact. **Il ne contient aucune recommandation de prix** : ni fourchette, ni valeur, ni nouveau prix. Le vendeur voit les faits ; l'agent parle du prix.
+- **« Rapport complet », pour l'agent seul**, à ne pas remettre au vendeur : le verdict, les chiffres (y compris la valeur du milieu et la fourchette), pourquoi la recherche a été élargie s'il y a lieu, puis tout ton travail : le prix, les points positifs et négatifs, l'annonce, les photos une par une, le message, le rendez-vous.
 
 1. Écris `infos.json` :
 
@@ -197,15 +202,19 @@ Le programme met en page tout seul le dossier **« Point sur la vente »**, au n
  "vendeur": "Madame Martin",
  "bien": {"adresse": "14 rue Ferrandière, 69002 Lyon", "chambres": 2, "etage": "3e étage", "dpe": "E",
           "atouts": ["Pièce de vie lumineuse"], "points": ["3e étage sans ascenseur"]},
+ "concurrence_elargie": null,
  "estimation": {"afficher": false},
  "ventes_du_dossier": [],
  "en_vente": {"prix_affiche": 395000, "honoraires": "à la charge de l'acquéreur (4 %)",
-              "en_ligne_depuis": "5 mois", "visites": 11, "offres": 0}}
+              "en_ligne_depuis": "5 mois", "visites": 11, "offres": 0,
+              "retours": ["Trop cher pour les travaux à faire", "La lumière plaît beaucoup"]}}
 ```
 
    - `document` : toujours `"vente"` dans cet outil : la couverture dit « Point sur la vente ».
    - `vendeur` : comme l'agent l'a écrit ; sinon `null`.
-   - `atouts` et `points` : mots courts et neutres, le vendeur va les lire (« 3e étage sans ascenseur », jamais « vétuste »).
+   - `atouts` et `points` : ce qui plaît et ce qui freine, en mots courts et neutres, tirés de l'annonce, des photos et des visites : le vendeur va les lire (« 3e étage sans ascenseur », jamais « vétuste »). 4 à 6 de chaque côté au plus.
+   - `retours` : ce qu'ont dit les visiteurs, tel que l'agent te l'a rapporté, en phrases courtes et polies. Rien d'inventé : sans retours, `[]`.
+   - `concurrence_elargie` : la phrase qui dit pourquoi la recherche Leboncoin a été élargie (étape 3 bis) ; sinon `null`.
    - `en_vente` : ce que tu sais de la mise en vente (prix affiché, honoraires, durée, visites, offres).
    - `estimation` : toujours `{"afficher": false}` ici : le nouveau prix se discute de vive voix.
    - `ventes_du_dossier` : vide, sauf si l'agent veut des ventes précises (date et prix exacts tirés de `analyse.json`).
@@ -218,7 +227,30 @@ python3 DOSSIER/scripts/dossier.py --analyse analyse.json --infos infos.json --s
 ```
 
    Une minute la première fois dans un quartier (plans, lieux, INSEE), quelques secondes ensuite. Mets le PDF, le fichier des ventes et `annonce-reecrite.txt` dans le dossier de travail de l'agent, et donne-lui les chemins. Code 1 : une information de la fiche manque, demande-la. Code 2 : aucune vente comparable, pas de dossier. Les lignes « Attention : » disent ce qui a été laissé de côté : répète-les en une phrase.
-3. Donne-le avec une phrase : « Voici votre dossier : posez-le sur la table pendant le rendez-vous. Il montre les faits ; c'est vous qui parlez du prix. » Joins le fichier des ventes du quartier (il s'ouvre avec Excel), pour le vendeur qui voudrait la liste complète.
+3. Écris `rapport.json`, avec tout ce que tu as rendu à l'agent à l'étape 5, en entier (la réponse dans la conversation reste courte ; le rapport, lui, est complet) :
+
+```json
+{"verdict": "Le prix bloque : 299 000 €, c'est 27 % au-dessus du prix du milieu des ventes signées autour.",
+ "sections": [
+  {"titre": "Le prix", "blocs": ["Un paragraphe.", {"puces": ["Rue de Chartres : 205 m², 210 000 € (1 020 €/m²), novembre 2024"]},
+                                {"sous_titre": "Le prix à proposer"}, "249 000 € honoraires inclus, en une seule baisse franche."]},
+  {"titre": "Points positifs et points négatifs", "blocs": [{"plus": ["Terrain de 1 080 m²"], "moins": ["Cuisine à refaire"]}]},
+  {"titre": "L'annonce", "blocs": ["Ce qui ne va pas.", {"citation": "Le titre et le texte réécrits"}]},
+  {"titre": "Les photos", "blocs": [{"tableau": {"colonnes": ["Photo", "Verdict", "Ce qu'il faut faire"],
+                                              "lignes": [["1. Façade", "à garder", "Rien : lumineuse, bien cadrée"]]}}]},
+  {"titre": "Le message à Madame Martin", "blocs": [{"citation": "Bonjour Madame Martin, …"}]},
+  {"titre": "Le rendez-vous", "blocs": [{"puces": ["Les faits…", "Le dossier sur la table…"]}, "Si elle refuse : …"]},
+  {"titre": "Avant le rendez-vous", "blocs": [{"puces": ["Rappeler 3 visiteurs…"]}]}]}
+```
+
+   Les points positifs et négatifs du rapport peuvent être plus francs que ceux du dossier, mais toujours tirés de l'annonce, des photos, des visites ou des chiffres. Puis lance :
+
+```bash
+python3 DOSSIER/scripts/rapport.py --analyse analyse.json --infos infos.json --rapport rapport.json \
+  --sortie "Rapport complet - Rue Ferrandiere.pdf"
+```
+
+4. Donne les deux avec une phrase chacun : « Voici votre dossier : posez-le sur la table pendant le rendez-vous. Il montre les faits ; c'est vous qui parlez du prix. » et « Voici votre rapport complet : il est pour vous, ne le remettez pas au vendeur. » Joins le fichier des ventes du quartier (il s'ouvre avec Excel), pour le vendeur qui voudrait la liste complète.
 
 ## Ce qu'il ne faut pas faire
 - Tirer la valeur du bien des annonces, ou citer un prix au m² de mémoire.
@@ -231,3 +263,6 @@ python3 DOSSIER/scripts/dossier.py --analyse analyse.json --infos infos.json --s
 - Montrer le numéro exact des biens vendus, ou dire « dans votre immeuble ».
 - Lire d'autres pages que l'annonce de l'agent et la recherche Leboncoin du programme, lire plus de 3 pages de recherche, ouvrir les annonces concurrentes une par une, ou passer une vérification anti-robot à la place de l'agent.
 - Recopier dans le dossier les photos, les textes des annonces concurrentes ou les noms des agences concurrentes.
+- Mettre la valeur, la fourchette ou le prix proposé ailleurs que dans le rapport de l'agent.
+- Conseiller de retirer la photo de l'agent, de l'équipe ou le logo de l'agence.
+- Élargir la recherche Leboncoin au-delà de 10 km, ou sans le dire.

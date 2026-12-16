@@ -2,7 +2,8 @@
 
 Sources publiques, sans clé :
   - plans : Plan IGN de la Géoplateforme (data.geopf.fr, service WMS, image JPEG) ;
-  - points d'intérêt : OpenStreetMap, par le service Overpass (overpass-api.de).
+  - points d'intérêt : OpenStreetMap, par le service Overpass (overpass-api.de) ;
+  - taux des crédits immobiliers : Banque de France, publiés par la BCE (data-api.ecb.europa.eu).
 Chaque appel est gardé en cache sur l'ordinateur. Si une source ne répond pas, la fonction renvoie None
 et le dossier se fait sans la page concernée.
 """
@@ -362,3 +363,44 @@ def dpe(code_commune, type_bien="appartement"):
             "part_f_g": round(100 * (ici.get("F", 0) + ici.get("G", 0)) / total),
             "part_f_g_france": (round(100 * (france.get("F", 0) + france.get("G", 0))
                                       / sum(france.get(k, 0) for k in CLASSES)) if france else None)}
+
+
+# --------------------------------------------------------------------------- taux des crédits immobiliers
+
+# Taux moyen des nouveaux crédits à l'habitat aux particuliers en France (taux annuel, mensuel), collecté par la
+# Banque de France et publié par la BCE en accès libre.
+SERIE_TAUX = "https://data-api.ecb.europa.eu/service/data/MIR/M.FR.B.A2C.AM.R.A.2250.EUR.N"
+SOURCE_TAUX = "Banque de France (données publiées par la Banque centrale européenne)"
+
+
+def taux_credit():
+    """{"serie": [("2025-10", 2.99), …, ("2026-10", 3.23)], "source"} : les 13 derniers mois, ou None."""
+    chemin = _cache("taux-" + time.strftime("%Y-%m-%d") + ".json")
+    if os.path.exists(chemin):
+        with open(chemin, encoding="utf-8") as fh:
+            serie = [tuple(x) for x in json.load(fh)]
+    else:
+        try:
+            code, corps = c.telecharger(SERIE_TAUX + "?format=csvdata&detail=dataonly&lastNObservations=13", timeout=30)
+        except c.ReseauIndisponible:
+            return None
+        if code != 200 or not corps:
+            return None
+        lignes = corps.decode("utf-8", "replace").strip().splitlines()
+        tete = lignes[0].split(",")
+        if "TIME_PERIOD" not in tete or "OBS_VALUE" not in tete:
+            return None
+        ip, iv = tete.index("TIME_PERIOD"), tete.index("OBS_VALUE")
+        serie = []
+        for l in lignes[1:]:
+            morceaux = l.split(",")
+            try:
+                serie.append((morceaux[ip], float(morceaux[iv])))
+            except (IndexError, ValueError):
+                continue
+        serie = sorted(serie)[-13:]
+        if len(serie) < 13:
+            return None
+        with open(chemin, "w", encoding="utf-8") as fh:
+            json.dump(serie, fh)
+    return {"serie": serie, "source": SOURCE_TAUX}
